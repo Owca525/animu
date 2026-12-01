@@ -788,8 +788,6 @@ export default class AnilistApi implements informationPluginFormat {
         return data.json && data.json["errors"] ? { error: data.json["errors"][0]["message"] } : undefined
       }
 
-      console.log(data.json.data.trending.media.map((anime) => Convert(anime)))
-
       let home: containerData[] = [
         {
           title: "home.trending_now",
