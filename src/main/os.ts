@@ -64,7 +64,10 @@ ipcMain.handle("fs:connectHLS", (_event, pathStr: string) => {
     MergeFragments(path.join(folderPath, element), path.join(folderPath, `${element}.tmp`))
   }
 
-  if (folders.find((v) => v == "main")) return
+  if (folders.find((v) => v == "main")) {
+    
+    return
+  }
 
   runProcess([
     "-y",

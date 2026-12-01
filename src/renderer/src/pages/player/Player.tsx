@@ -711,7 +711,28 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
             abrBandWidthFactor: 0.8,
             abrBandWidthUpFactor: 0.7,
 
-            debug: config.Developer.debugHLS
+            debug: config.Developer.debugHLS,
+
+            fragLoadPolicy: {
+                default: {
+                    maxTimeToFirstByteMs: 10000,
+                    maxLoadTimeMs: 120000,
+                    timeoutRetry: {
+                        maxNumRetry: 10,
+                        retryDelayMs: 500,
+                        maxRetryDelayMs: 3000,
+                        backoff: 'exponential'
+                    },
+                    errorRetry: {
+                        maxNumRetry: 10,
+                        retryDelayMs: 500,
+                        maxRetryDelayMs: 3000,
+                        backoff: 'exponential'
+                    }
+                }
+            },
+
+            handleMpegTsVideoIntegrityErrors: 'process'
         }
 
         let manifest_script: player_script_injector[] = player.playerData!["scripts"] ?? []
@@ -855,7 +876,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
 
             updatePlayer({ FatalError: data.fatal })
 
-            if (data.details == "bufferStalledError") tmpHls.startLoad(SheePlayer.currentTime)
+            // if (data.details == "bufferStalledError") tmpHls.startLoad(SheePlayer.currentTime)
 
             if (data.fatal) {
                 let message: string | undefined
