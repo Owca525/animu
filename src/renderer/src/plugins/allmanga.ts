@@ -121,7 +121,6 @@ function converterToAnimeData(data: { [key: string]: any }): AnimeData | undefin
         episodes: data.episodeCount ? parseInt(data.episodeCount) : undefined,
         genres: data.genres,
         nextAiringEpisode: undefined,
-        popularity: 0,
         season: data.season ? data.season.quarter : undefined,
         seasonYear: data.season ? data.season.year : undefined,
         status: data.status,
