@@ -732,7 +732,8 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                 }
             },
 
-            handleMpegTsVideoIntegrityErrors: 'process'
+            handleMpegTsVideoIntegrityErrors: 'process',
+            forceKeyFrameOnDiscontinuity: true
         }
 
         let manifest_script: player_script_injector[] = player.playerData!["scripts"] ?? []
@@ -867,6 +868,8 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
             if (config.Player.general.Autoplay) videoRef?.play()
         });
 
+        let lastRecovery = 0;
+
         tmpHls.on(Hls.Events.ERROR, (_event, data) => {
             console.error("Player/HLS", _event, data)
 
@@ -875,6 +878,15 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
             tmpHls.currentLevel = tmpHls.levels.length - 1;
 
             updatePlayer({ FatalError: data.fatal })
+
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+                const now = Date.now();
+
+                if (now - lastRecovery > 5000) {
+                    lastRecovery = now;
+                    tmpHls.recoverMediaError();
+                }
+            } 
 
             // if (data.details == "bufferStalledError") tmpHls.startLoad(SheePlayer.currentTime)
 
