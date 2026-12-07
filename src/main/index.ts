@@ -375,7 +375,7 @@ app.on('render-process-gone', (_event, _webContents, details) => {
   const notification = new Notification({
     title: 'Animu',
     icon: icon,
-    body: "Animu Render has been crash (details in terminal)",
+    body: "Animu Render has crashed (details in terminal)",
   });
   notification.show()
 })
@@ -385,7 +385,7 @@ app.on('child-process-gone', (_event, details) => {
   const notification = new Notification({
     title: 'Animu',
     icon: icon,
-    body: "Animu Child Process has been crash (details in terminal)",
+    body: "Animu Child Process has crashed (details in terminal)",
   });
   notification.show()
 })
