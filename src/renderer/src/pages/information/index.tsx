@@ -67,7 +67,7 @@ import RelationCardContainer from './components/relationCardsContainer';
 import EpisodeContainer from './components/episodeBox';
 
 interface informationContentType {
-    type: string;
+    type: "music" | "trailer" | "episodes" | "opening";
     metadata: {
         anime: AnimeData;
         playerID: string | undefined;
@@ -248,16 +248,15 @@ function information() {
             switch (queryKey["type"]) {
                 case "episodes":
                     content = await FetchEpisodes(queryKey["metadata"] as any)
-                    if (content) updateInfo({ activePlayerID: content["player_id"] })
                     break
                 case "opening":
                     content = await FetchAnimeOpening(queryKey["metadata"] as any)
                     break
                 case "trailer":
-                    if (config["information"]["trailerplayertype"] == "player") {
+                    if (config["information"]["trailerplayertype"] == "player" && queryKey["metadata"]) {
                         content = await ExtractVideo(`https://www.youtube.com/watch?v=${queryKey["metadata"]}` as any)
                     } else {
-                        content = ""
+                        content = []
                     }
                     break
                 case "music":
@@ -270,6 +269,10 @@ function information() {
             /* ENDIF */
 
             return { content, type: queryKey["type"], error: queryKey["error"] }
+        },
+        onRequestDone: (data) => {
+            const content = data["content"]
+            if (content && content["player_id"]) updateInfo({ activePlayerID: content["player_id"] })
         },
         cacheTime: 7200000,
         disable: true,
@@ -369,8 +372,6 @@ function information() {
         changeTitleAnimu(detectTitleConfig(information["cache"]["anime"]["title"]))
         checkIsAnimeReleasing()
 
-        // && information["cache"]["anime"]["status"] == "RELEASING"
-        console.log(information["cache"]["anime"], information["cache"]["anime"]["characters"] == undefined || information["cache"]["anime"]["relations"] == undefined)
         if (information["cache"]["anime"]["characters"] == undefined ||
             information["cache"]["anime"]["relations"] == undefined) {
             updateInfo({ isFetchingMoreAnime: true })
@@ -691,6 +692,7 @@ function information() {
                             <Show when={information["cache"].anime.type == "ANIME"}>
                                 <Switch>
                                     <Match when={information["cache"].animulist == undefined}>
+                                        {/* TRANSLATE */}
                                         <Button titleButton={"Add To Animulist"} icon="add" ButtonClass="information-bar-icon" onClick={() => showCustomMenu(() => AnimulistMenu({
                                             anime: information["cache"].anime,
                                             animulist: information["cache"].animulist,
@@ -698,12 +700,14 @@ function information() {
                                         }))} />
                                     </Match>
                                     <Match when={information["cache"].animulist}>
+                                        {/* TRANSLATE */}
                                         <Button titleButton={"Edit Anime"} icon="edit" ButtonClass="information-bar-icon" onClick={() => showCustomMenu(() => AnimulistMenu({
                                             anime: information["cache"].anime,
                                             animulist: information["cache"].animulist,
                                             save: (animulist, anime) => { modifySaveAnimuList(animulist, anime, true) }
                                         }
                                         ))} />
+                                        {/* TRANSLATE */}
                                         <Button titleButton={"Remove From Animulist"} icon="delete" ButtonClass="information-bar-icon" onClick={() => {
                                             removeFromAnimulist(information["cache"].anime.id, true);
                                             updateInformation({ ...information["cache"], animulist: undefined })
@@ -713,7 +717,7 @@ function information() {
                                 <Show when={information["cache"].anime.nextAiringEpisode && information["cache"].anime.type == "ANIME"}>
                                     {/* TODO: ADD THIS TO SEPERATE FUNCTIONS */}
                                     <Switch>
-
+                                        {/* TRANSLATE */}
                                         <Match when={!information["isInWaitingPlaylist"]}>
                                             <Button titleButton={"Add To Waiting Playlist"} icon="playlist_add" ButtonClass="information-bar-icon" onClick={async (): Promise<any> => {
                                                 const tmp = information["cache"]
@@ -743,7 +747,7 @@ function information() {
                                                 }
                                             }} />
                                         </Match>
-
+                                        {/* TRANSLATE */}
                                         <Match when={information["isInWaitingPlaylist"]}>
                                             <Button titleButton={"Remove From Waiting Playlist"} icon="playlist_remove" ButtonClass="information-bar-icon" onClick={async (): Promise<any> => {
                                                 const tmp = information["cache"]
