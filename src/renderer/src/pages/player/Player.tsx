@@ -1,7 +1,7 @@
 import Button from "@renderer/components/buttons"
 import VolumeNotification from "@renderer/pages/player/components/VolumeNotification"
 import { OpenContextMenu } from "@renderer/utils/context/ContextMenu"
-import { CheckNumber, convertKeybinds, createElement, CreateSHA256, dateToUnix, detectTitleConfig, formatNumber, formatTime, GetAnimuPage, openUrlFolder, request, toggleFullscreen } from "@renderer/utils/functions"
+import { CheckNumber, convertKeybinds, createElement, CreateSHA256, dateToUnix, detectTitleConfig, formatTime, GetAnimuPage, openUrlFolder, request, toggleFullscreen } from "@renderer/utils/functions"
 import { getConfig } from "@renderer/utils/stores/config"
 import { AnimeData, animulistProps, episodeMetadata, indentityPlayer, player_script_injector, playerData, playerSubtitlesFormat, resolutionFormat, Thumbnail } from "@renderer/utils/types"
 
@@ -713,24 +713,24 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
 
             debug: config.Developer.debugHLS,
 
-            fragLoadPolicy: {
-                default: {
-                    maxTimeToFirstByteMs: 10000,
-                    maxLoadTimeMs: 120000,
-                    timeoutRetry: {
-                        maxNumRetry: 10,
-                        retryDelayMs: 500,
-                        maxRetryDelayMs: 3000,
-                        backoff: 'exponential'
-                    },
-                    errorRetry: {
-                        maxNumRetry: 10,
-                        retryDelayMs: 500,
-                        maxRetryDelayMs: 3000,
-                        backoff: 'exponential'
-                    }
-                }
-            },
+            // fragLoadPolicy: {
+            //     default: {
+            //         maxTimeToFirstByteMs: 10000,
+            //         maxLoadTimeMs: 120000,
+            //         timeoutRetry: {
+            //             maxNumRetry: 10,
+            //             retryDelayMs: 500,
+            //             maxRetryDelayMs: 3000,
+            //             backoff: 'exponential'
+            //         },
+            //         errorRetry: {
+            //             maxNumRetry: 10,
+            //             retryDelayMs: 500,
+            //             maxRetryDelayMs: 3000,
+            //             backoff: 'exponential'
+            //         }
+            //     }
+            // },
 
             handleMpegTsVideoIntegrityErrors: 'process',
             forceKeyFrameOnDiscontinuity: true
@@ -1525,16 +1525,18 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                 clearChapterSkipTime()
                 break
 
-            case "f2":
-                if (!player.playerData) return
-                if (player.playerData["resolution"].length <= 0) {
-                    toast("No Resolution Found")
-                    return
-                }
-                window.api.downloader.download(JSON.parse(JSON.stringify(player.playerData)), `${detectTitleConfig(anime!["AnimeData"]["title"])} S01E${formatNumber(ep_metadata.current.ep)}`, detectTitleConfig(anime!["AnimeData"]["title"])).then(() => {
-                    console.log(detectTitleConfig(anime!["AnimeData"]["title"]), ep_metadata.current.ep, "Downloaded")
-                })
-                break
+            // case "f2":
+            //     if (!player.playerData) return
+            //     if (player.playerData["resolution"].length <= 0) {
+            //         toast("No Resolution Found")
+            //         return
+            //     }
+            //     // window.api.downloader.download(JSON.parse(JSON.stringify(player.playerData)), `${detectTitleConfig(anime!["AnimeData"]["title"])} S01E${formatNumber(ep_metadata.current.ep)}`, detectTitleConfig(anime!["AnimeData"]["title"])).then(() => {
+            //     //     console.log(detectTitleConfig(anime!["AnimeData"]["title"]), ep_metadata.current.ep, "Downloaded")
+            //     // })
+
+            //     DownloadManager.downloadm3u8(player.playerData)
+            //     break
         }
     })
 
