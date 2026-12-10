@@ -1763,13 +1763,13 @@ function settings() {
                             <sheep-img
                                 class="settings-special-images"
                                 onClick={() => openUrlFolder("https://github.com/Owca525/animu")}
-                                src={GetLogo({ name: "github", url: "https://github.com/fluidicon.png" })}
+                                src={GetLogo({ name: "github", url: "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/refs/heads/main/png/github.png" })}
                                 alt="Github Logo" />
 
                             <sheep-img
                                 class="settings-special-images"
                                 onClick={discord_server}
-                                src={GetLogo({ name: "discord", url: "https://cdn.prod.website-files.com/6257adef93867e50d84d30e2/66e3d80db9971f10a9757c99_Symbol.svg" })}
+                                src={GetLogo({ name: "discord", url: "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/refs/heads/main/png/discord.png" })}
                                 alt="Discord Logo" />
 
                             <sheep-img

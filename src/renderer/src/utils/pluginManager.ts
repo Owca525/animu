@@ -47,6 +47,29 @@ const originalError = console.error;
 const originalWarn = console.warn;
 const originalDebug = console.debug;
 
+const originalFetch = this.fetch.bind(this);
+
+const customFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+
+  try {
+    if (init && init["headers"]) {
+      init.headers = {
+        "animuHeader": JSON.stringify(init["headers"])
+      }
+    }
+  } catch (error) {
+    console.error("Failed Set header", error)
+  }
+
+  return originalFetch(input, init);
+};
+
+Object.defineProperty(this, 'fetch', {
+  value: customFetch,
+  writable: false,
+  configurable: false
+});
+
 function CutTheText(str) {
   if (new TextEncoder().encode(str).length <= 64 * 1024) return str;
   return \`\${str.slice(0, 64)}...\`;
@@ -561,12 +584,13 @@ class WorkerWrapper implements WorkerWrapperInstance {
 
         return promise as any
     }
+    // TODO: Fix pluginURL and pluginFunctionsURL dosen't revoke
     destroy = () => {
         if (this.intervalCache) clearInterval(this.intervalCache)
         if (this.instance) this.instance.terminate()
+        URL.revokeObjectURL(this.payloadURL)
         URL.revokeObjectURL(this.pluginURL)
         URL.revokeObjectURL(this.pluginFunctionsURL)
-        URL.revokeObjectURL(this.payloadURL)
     }
 }
 
@@ -676,7 +700,7 @@ export class InformationPluginInstance implements informationPluginInstanceForma
             const response = await this.instance.wrapperFunction("home", undefined, true) as any
 
             if ((!response || response["error"] || !response["topCards"] || response["sections"].length <= 0) && localStorage.getItem("information_instance_cache") != undefined) {
-                toast(`${this.metadata.name}: ${response["error"]}`, { type: "error" })
+                if (response && response["error"]) toast(`${this.metadata.name}: ${response["error"]}`, { type: "error" })
                 return JSON.parse(localStorage.getItem(`information_instance_cache_${this.metadata.name}`)!)
             }
 

@@ -509,7 +509,6 @@ async function sendPost(variable: anilistVariable, query: string) {
   const response = await request(
     "https://graphql.anilist.co",
     { method: "POST", headers: getHeader(), body: JSON.stringify({ query: query, variables: variable }) },
-    window.api ? false : true
   )
 
   return response
@@ -520,7 +519,6 @@ async function sendToApi(variable: anilistVariable, query: string): Promise<card
   let data = await request(
     "https://graphql.anilist.co",
     { method: "POST", headers: getHeader(), body: JSON.stringify({ query: query, variables: variable }) },
-    window.api ? false : true
   )
   if (!data.success || !data.json) {
     console.warn("Failed Anilist/sendToApi Request", data)

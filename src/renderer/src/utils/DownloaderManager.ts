@@ -3,7 +3,7 @@ import { removeToast, toast, updateToast } from "./context/ToastNotification";
 import { t } from "./i18n";
 import { player_script_injector, playerData } from "./types";
 import { SheepWorkerInstance } from "./worker";
-import { createElement, request } from "./functions";
+import { createElement } from "./functions";
 
 export interface DownloaderOptions {
     header?: { [key: string]: string }
@@ -11,7 +11,8 @@ export interface DownloaderOptions {
     downloadMessage?: string,
     successMessage?: string,
     failedMessage?: string,
-    notost?: boolean
+    notost?: boolean,
+    type?: "buffer" | "string"
 }
 
 class DownloadManagerInstance {
@@ -19,7 +20,7 @@ class DownloadManagerInstance {
     private ToastID: string | undefined = undefined
     private controller: AbortController | undefined = undefined
 
-    download = async (url: string, options: DownloaderOptions = {}) => {
+    download = async (url: string, options: DownloaderOptions = {}): Promise<Uint8Array<ArrayBuffer> | string | undefined> => {
 
         if (!options["notost"]) this.ToastID = toast(t(options["startMessage"] ?? "download.start"), { type: "loading", "noTimer": true, dontHide: true, progress: 0 })
 
@@ -28,12 +29,13 @@ class DownloadManagerInstance {
         const filename = `${new URL(url).pathname}`.replace("/", "")
 
         const response = await fetch(url, {
-            signal: this.controller.signal
+            signal: this.controller.signal,
+            headers: options["header"]
         });
 
         if (!response.ok) {
             if (this.ToastID) updateToast(this.ToastID, t(options["failedMessage"] ?? "download.failed"), { type: "error", noTimer: false, dontHide: false, duration: 3000 })
-
+            console.error("Failed Request", response, await response.text())
             return undefined
         }
 
@@ -42,7 +44,7 @@ class DownloadManagerInstance {
         const total = Number(response.headers.get("Content-Length"));
 
         let received = 0;
-        let chunks: string = "";
+        let chunks: Uint8Array<ArrayBuffer> = new Uint8Array();
 
         if (this.ToastID) updateToast(this.ToastID, t(options["downloadMessage"] ?? "download.download", { filename: filename, progress: (received / 1024 / 1024).toFixed(2), total: (total / 1024 / 1024).toFixed(2) }))
 
@@ -51,7 +53,7 @@ class DownloadManagerInstance {
 
             if (done) break;
 
-            if (value) chunks += new TextDecoder().decode(value)
+            if (value) chunks = new Uint8Array([...chunks, ...value])
             received += value.length;
 
             const progress = Math.round((received / total) * 100);
@@ -59,7 +61,8 @@ class DownloadManagerInstance {
         }
 
         if (this.ToastID) updateToast(this.ToastID, t(options["successMessage"] ?? "download.success", { filename: filename, total: (total / 1024 / 1024).toFixed(2) }), { type: "success", noTimer: false, dontHide: false, duration: 3000 })
-
+        
+        if (options["type"] == "string") return new TextDecoder().decode(chunks)
         return chunks
     }
 
@@ -81,6 +84,7 @@ class DownloadManagerInstance {
         let manifest_script: player_script_injector[] = data!["scripts"] ?? []
         let hls_manifest_parser: string | undefined
         let hls_arraybuffer_parser: string | undefined
+        // let frag_numbers: number[] = []
 
         if (manifest_script.length > 0) {
             sheepworker = new SheepWorkerInstance()
@@ -96,34 +100,52 @@ class DownloadManagerInstance {
         class sheepLoader extends Hls.DefaultConfig.loader {
             load(context: any, config: any, callbacks: any) {
                 const now = performance.now()
-                request(context.url, { method: "GET", headers: res["reqHeader"] }).then(async (data) => {
+                fetch(context.url, { method: "GET", headers: res["reqHeader"] }).then(async (data) => {
                     try {
-                        let currentData: any = data.text
-                        if (data["status"] == 429) hls?.destroy()
+                        if (data["status"] == 429) {
+                            hls?.destroy()
+                            return
+                        }
 
-                        // /* IFDEF DEBUG */
-                        // console.warn("Player/HLS", data, context)
-                        // /* ENDIF */
+                        /* IFDEF DEBUG */
+                        // console.warn("Downloader/HLS", data, context)
+                        /* ENDIF */
 
-                        if (!data.success) {
+                        let currentData: string | ArrayBuffer | undefined
+                        let lengh = 0
+
+                        if (context.responseType == "text") {
+                            currentData = await data.text()
+                            lengh = currentData.length
+                        }
+                        if (context.responseType == "arraybuffer") {
+                            currentData = await data.arrayBuffer()
+                            lengh = currentData.byteLength
+                        }
+
+                        if (!data.ok || currentData == undefined) {
                             console.error("Player/HLS", context, data)
                             callbacks.onError({ type: 'network', details: data["statusText"], fatal: true, code: data["status"] }, context)
                             return
                         }
 
-                        if (context.responseType == "arraybuffer") currentData = data.buffer
-
                         if (hls_manifest_parser && context["responseType"] == "text") {
-                            currentData = await sheepworker!.unsafe_function(hls_manifest_parser, data)
+                            currentData = await sheepworker!.unsafe_function(hls_manifest_parser, {
+                                url: data.url,
+                                text: currentData
+                            })
                         }
 
                         if (hls_arraybuffer_parser && context["responseType"] == "arraybuffer") {
-                            currentData = await sheepworker!.unsafe_function(hls_arraybuffer_parser, data)
+                            currentData = await sheepworker!.unsafe_function(hls_arraybuffer_parser, {
+                                url: data.url,
+                                buffer: currentData
+                            })
                         }
 
                         callbacks.onSuccess({ data: currentData, url: context.url }, {
-                            loaded: data.buffer.byteLength,
-                            total: data.buffer.byteLength,
+                            loaded: lengh,
+                            total: lengh,
                             abort: false,
                             retry: config.maxRetry,
                             chunkCount: 0,
@@ -159,14 +181,19 @@ class DownloadManagerInstance {
 
             });
 
+            console.log(data)
+
+            const tracks = data.audioTracks;
+            console.log(tracks)
+
             hls.currentLevel = data.levels.length - 1;
         });
 
-        // hls.on(Hls.Events.LEVEL_LOADED, async (_, data) => {
-        //     const fragments = data.details.fragments;
+        hls.on(Hls.Events.LEVEL_LOADED, async (_, data) => {
+            console.log(data);
 
-        //     console.log(fragments);
-        // });
+            // frag_numbers = data.details.fragments.map((v) => v.sn)
+        });
 
         // hls.on(Hls.Events.FRAG_LOADED, (_, data) => {
         //     clearInterval(interval)
@@ -211,10 +238,17 @@ class DownloadManagerInstance {
                         console.log(video.currentTime)
                     }
 
+                    if (hls["streamController"]["_state"] == "STOPPED") {
+                        clearInterval(interval)
+                        video = undefined as any
+                    }
+
                     if (hls["streamController"]["_state"] == "ENDED") {
                         hls.destroy()
                         video = undefined as any
                         clearInterval(interval)
+
+                        window.api.downloader.connectHLS("testFragment")
                     }
                 } catch (error) {}
             }, 200)

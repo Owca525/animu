@@ -449,21 +449,12 @@ export function updateObject<T, U>(path: string, value: U, object: T): T {
     return newObject
 }
 
-export async function request(url: string, options: RequestInit = {}, noCors: boolean = false): Promise<{ text: string, json: { [key: string]: any } | undefined, buffer: Buffer, status: number, statusText: string, url: string, success: boolean, responseHeader: Map<string, string> }> {
+export async function request(url: string, options: RequestInit = {}): Promise<{ text: string, json: { [key: string]: any } | undefined, buffer: Buffer, status: number, statusText: string, url: string, success: boolean, responseHeader: Map<string, string> }> {
     options = JSON.parse(JSON.stringify(options))
     url = unwrap(url)
     try {
-        /* IFDEF WEB */
-        const response = await fetch(noCors ? url : "/api/request", noCors ? options : {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                url: url,
-                requestOptions: options
-            })
-        })
+        const response = await fetch(url, options)
+
         const respTextClone = response.clone()
         let text = "";
         try {
@@ -475,13 +466,7 @@ export async function request(url: string, options: RequestInit = {}, noCors: bo
 
         try {
             jsontext = await response.json()
-        } catch (error) {
-            if (noCors == false) {
-                throw new Error("Failed Request")
-            }
-        }
-
-        if (noCors == false) return jsontext
+        } catch (error) {}
 
         return {
             text: text,
@@ -493,11 +478,10 @@ export async function request(url: string, options: RequestInit = {}, noCors: bo
             success: response.ok,
             responseHeader: response.headers as any
         };
-        /* ENDIF */
 
-        /* IFDEF DEBUG|PROD */
-        return await window.api.request(url, options)
-        /* ENDIF */
+        // /* IFDEF DEBUG|PROD */
+        // return await window.api.request(url, options)
+        // /* ENDIF */
     } catch (error) {
         console.error("error in requestGET", error)
         return {

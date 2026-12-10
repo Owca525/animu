@@ -67,6 +67,29 @@ try {
   console.error("Failed Run Timer", error)
 }
 
+const originalFetch = window.fetch.bind(window);
+
+const customFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+
+  try {
+    if (init && init["headers"]) {
+      init.headers = {
+        "animuHeader": JSON.stringify(init["headers"])
+      }
+    }
+  } catch (error) {
+    console.error("Failed Set header", error)
+  }
+
+  return originalFetch(input, init);
+};
+
+Object.defineProperty(window, 'fetch', {
+  value: customFetch,
+  writable: false,
+  configurable: false
+});
+
 (async () => {
   const variable = await window["tmpData"]
   window["initialMetadata"] = variable

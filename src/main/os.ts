@@ -1,7 +1,7 @@
 import { dialog, ipcMain } from "electron";
 import { animuUserData, mainWindow, newConfigPath } from ".";
 
-import { WriteFileOptions, writeFileSync, mkdirSync, existsSync, readFileSync, promises, rmSync, readdirSync } from "fs";
+import { WriteFileOptions, writeFileSync, mkdirSync, existsSync, readFileSync, promises, rmSync, readdirSync, appendFileSync } from "fs";
 import path from "path"
 import os from "os"
 import { cardData, SettingsConfig } from "./types";
@@ -26,7 +26,8 @@ function MergeFragments(folderPath: string, exportPath?: string) {
   let files = readdirSync(folderPath, { withFileTypes: true }).filter((e) => e.isFile()).map((v) => v["name"]);
   const init = files.find((v) => v.startsWith("init"))
   if (!init) return
-  console.log(init)
+
+  const fileExport = exportPath ? exportPath : path.join(folderPath, `${path.basename(folderPath)}`)
 
   files = files.filter((v) => v != init)
 
@@ -37,24 +38,18 @@ function MergeFragments(folderPath: string, exportPath?: string) {
     return numA - numB;
   })
 
-  console.log(files, init)
-
-  const buffers: Buffer[] = [];
-
-  buffers.push(readFileSync(path.join(folderPath, init)));
+  writeFileSync(fileExport, readFileSync(path.join(folderPath, init)))
 
   for (let index = 0; index < files.length; index++) {
-    buffers.push(readFileSync(path.join(folderPath, files[index])));
+    appendFileSync(fileExport, readFileSync(path.join(folderPath, files[index])))
   }
-
-  writeFileSync(exportPath ?? path.join(folderPath, `${path.basename(folderPath)}`), Buffer.concat(buffers))
 }
 
 ipcMain.handle("fs:exist", (_event, pathStr: string): boolean => {
   return existsSync(path.join(newConfigPath, pathStr))
 });
 
-ipcMain.handle("fs:connectHLS", (_event, pathStr: string) => {
+ipcMain.handle("fs:connectHLS", async (_event, pathStr: string) => {
   const folderPath = path.join(newConfigPath, pathStr)
   let folders = readdirSync(folderPath, { withFileTypes: true }).filter((e) => !e.isFile()).map((v) => v["name"]);
 
@@ -65,11 +60,10 @@ ipcMain.handle("fs:connectHLS", (_event, pathStr: string) => {
   }
 
   if (folders.find((v) => v == "main")) {
-    
     return
   }
 
-  runProcess([
+  await runProcess([
     "-y",
     "-i", path.join(folderPath, "video.tmp"),
     "-i", path.join(folderPath, "audio.tmp"),

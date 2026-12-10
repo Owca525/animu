@@ -139,11 +139,24 @@ async function createWindow() {
     details.requestHeaders['User-Agent'] = userAgent
     details.requestHeaders['sec-ch-ua-platform'] = '"Windows"';
 
+    // TODO: Remove This
     if (isUserInPlayer) {
       details.requestHeaders = {
         ...details.requestHeaders,
         ...customheader
       } as any
+    }
+
+    try {
+      if (details.requestHeaders["animuHeader"]) {
+        details.requestHeaders = {
+          ...details.requestHeaders,
+          ...JSON.parse(details.requestHeaders["animuHeader"])
+        }
+        delete details.requestHeaders["animuHeader"]
+      }
+    } catch (error) {
+      console.error("[Backend] Failed Parse Header", error)
     }
 
     callback({ requestHeaders: details.requestHeaders });

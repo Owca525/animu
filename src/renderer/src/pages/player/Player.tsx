@@ -262,7 +262,9 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         chapter: undefined as string | undefined,
         chapterTime: undefined as string | undefined,
 
-        title: playerTitle
+        title: playerTitle,
+        
+        activeSubtitles: false
     })
 
     const [nerdStats, updateNerd] = createStore({
@@ -754,34 +756,52 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         class sheepLoader extends Hls.DefaultConfig.loader {
             load(context: any, config: any, callbacks: any) {
                 const now = performance.now()
-                request(context.url, { method: "GET", headers: player["currentResolution"]!["reqHeader"] }).then(async (data) => {
+                fetch(context.url, { method: "GET", headers: player["currentResolution"]!["reqHeader"] }).then(async (data) => {
                     try {
-                        let currentData: any = data.text
-                        if (data["status"] == 429) HLS?.destroy()
+                        if (data["status"] == 429) {
+                            HLS?.destroy()
+                            return
+                        }
 
                         /* IFDEF DEBUG */
                         console.warn("Player/HLS", data, context)
                         /* ENDIF */
 
-                        if (!data.success) {
+                        let currentData: string | ArrayBuffer | undefined
+                        let lengh = 0
+
+                        if (context.responseType == "text") {
+                            currentData = await data.text()
+                            lengh = currentData.length
+                        }
+                        if (context.responseType == "arraybuffer") {
+                            currentData = await data.arrayBuffer()
+                            lengh = currentData.byteLength
+                        }
+
+                        if (!data.ok || currentData == undefined) {
                             console.error("Player/HLS", context, data)
                             callbacks.onError({ type: 'network', details: data["statusText"], fatal: true, code: data["status"] }, context)
                             return
                         }
 
-                        if (context.responseType == "arraybuffer") currentData = data.buffer
-
                         if (hls_manifest_parser && context["responseType"] == "text") {
-                            currentData = await sheepworker!.unsafe_function(hls_manifest_parser, data)
+                            currentData = await sheepworker!.unsafe_function(hls_manifest_parser, {
+                                url: data.url,
+                                text: currentData
+                            })
                         }
 
                         if (hls_arraybuffer_parser && context["responseType"] == "arraybuffer") {
-                            currentData = await sheepworker!.unsafe_function(hls_arraybuffer_parser, data)
+                            currentData = await sheepworker!.unsafe_function(hls_arraybuffer_parser, {
+                                url: data.url,
+                                buffer: currentData
+                            })
                         }
 
                         callbacks.onSuccess({ data: currentData, url: context.url }, {
-                            loaded: data.buffer.byteLength,
-                            total: data.buffer.byteLength,
+                            loaded: lengh,
+                            total: lengh,
                             abort: false,
                             retry: config.maxRetry,
                             chunkCount: 0,
@@ -1111,7 +1131,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         player.playerData.listChapters.forEach(element => {
             let currentTime = event.currentTarget.currentTime
 
-            if (element.start == 0 && element.end == 0) return
+            if (element.start == 0 && element.end <= 5) return
 
             if (!(currentTime >= element.start && currentTime <= element.end)) return
 
@@ -1344,15 +1364,15 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                 header: player.currentResolution["reqHeader"] ? player.currentResolution["reqHeader"] : window["animuHeader"],
                 startMessage: "player.fetch_subs",
                 successMessage: "player.fetch_subs_success",
-                failedMessage: "player.failed_fetch_subs"
-            })
+                failedMessage: "player.failed_fetch_subs",
+                type: "string"
+            }) as string
         } catch (error) {
             console.error("player/DownloadManager", error)
         }
 
         if (!data) {
             console.error("Failed Load Subtitles", data, player.playerData, player.currentResolution)
-            toast(t("player.failed_fetch_subs"), { type: "error" })
             return
         }
 
@@ -1519,7 +1539,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                 handlePictureInPicture()
                 break
             case convertKeybinds(config.Player.keybinds.toggleSubtitles.toLowerCase()).toLowerCase():
-                // toggleSubtitles()
+                toggleSubtitles()
                 break
             case convertKeybinds(config.Player.keybinds.skipOpeningEnding.toLowerCase()).toLowerCase():
                 clearChapterSkipTime()
@@ -1559,6 +1579,22 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
     /* END */
 
     /* Player_UI */
+
+    function toggleSubtitles() {
+        if (!currentASSubtitles) return
+
+        try {
+            if (ui.activeSubtitles) {
+                currentASSubtitles.canvas.style.display = "none"
+            } else {
+                currentASSubtitles.canvas.style.display = "block"
+            }
+
+            updateUI({ activeSubtitles: !ui.activeSubtitles })
+        } catch (error) {
+            console.error("Player/toggleSubtitles", error)
+        }
+    }
 
     function ActiveShowingUI() {
         updateUI({ isVisible: true, ShowMoreInformation: false })
@@ -1663,6 +1699,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         if (resp) HandleUIScreenshot(url, `${config.Player.screenShot.path}/screenshot${formatedDate}.png`)
         else toast(t("player.toastscreenshot.failed"), { type: "error" });
         /* ENDIF */
+        URL.revokeObjectURL(url)
     };
 
     function startChapterSkipTime(ch: { type: string, time: number }) {
