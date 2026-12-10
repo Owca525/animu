@@ -40,7 +40,8 @@ type i18ncontext = {
   t: (key: string, replace?: { [key: string]: string | number | undefined }) => string;
   changeLanguage: (l: string) => void;
   listLang: () => string[];
-  pathExist: (key: string) => boolean
+  pathExist: (key: string) => boolean;
+  setDefaultLang: () => boolean
 }
 
 const I18nContext = createContext<i18ncontext>();
@@ -106,9 +107,23 @@ export function I18nProvider(props: { config: i18nConfig; children: any }) {
     return value != key ? true : false
   }
 
+  function setDefaultLang() {
+    try {
+      const ln = navigator.language.split("-")[0]
+
+      changeLanguage(ln)
+
+      return true
+    } catch (error) {
+      console.error("i18n/setDefaultLang", error)
+    }
+
+    return false
+  }
+
   return (
-    <I18nContext.Provider value={{ currentLang, t, changeLanguage, listLang, pathExist }}>
-      {(() => { i18nContext = { currentLang, t, changeLanguage, listLang, pathExist }; return undefined; })()}
+    <I18nContext.Provider value={{ currentLang, t, changeLanguage, listLang, pathExist, setDefaultLang }}>
+      {(() => { i18nContext = { currentLang, t, changeLanguage, listLang, pathExist, setDefaultLang }; return undefined; })()}
       {props.children}
     </I18nContext.Provider>
   );

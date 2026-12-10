@@ -1,7 +1,7 @@
 import Button from "@renderer/components/buttons"
 import VolumeNotification from "@renderer/pages/player/components/VolumeNotification"
 import { OpenContextMenu } from "@renderer/utils/context/ContextMenu"
-import { CheckNumber, convertKeybinds, createElement, CreateSHA256, dateToUnix, detectTitleConfig, formatNumber, formatTime, GetAnimuPage, openUrlFolder, request, toggleFullscreen } from "@renderer/utils/functions"
+import { CheckNumber, convertKeybinds, createElement, CreateSHA256, dateToUnix, detectTitleConfig, formatTime, GetAnimuPage, openUrlFolder, request, toggleFullscreen } from "@renderer/utils/functions"
 import { getConfig } from "@renderer/utils/stores/config"
 import { AnimeData, animulistProps, episodeMetadata, indentityPlayer, player_script_injector, playerData, playerSubtitlesFormat, resolutionFormat, Thumbnail } from "@renderer/utils/types"
 
@@ -35,6 +35,7 @@ import SubtitlesOctopusWasm from '@jellyfin/libass-wasm/dist/js/subtitles-octopu
 import "@jellyfin/libass-wasm/dist/js/default.woff2?url"
 import "@jellyfin/libass-wasm/dist/js/subtitles-octopus-worker.wasm?url"
 import NerdStats from "./components/nerdStats"
+import DownloadManagerInstance from "@renderer/utils/DownloaderManager"
 
 shaka.polyfill.installAll()
 
@@ -99,7 +100,7 @@ class ExtractorManagerInstance {
             const hash = await CreateSHA256(JSON.stringify(content))
             if (this.cache.has(hash)) return this.cache.get(hash)
 
-            id = toast(content["loadingMessage"], { type: "loading", timer: true })
+            id = toast(content["loadingMessage"], { type: "loading", noTimer: true })
             this.active = id
 
             const resp = await content.func(content.args)
@@ -133,8 +134,12 @@ class ExtractorManagerInstance {
 }
 
 const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metadata = { current: { ep: "0" }, list: [], type: "sub" }, onChangeEpisode, anime, onExitPlayer, onKeybind, playerTitle = "" }) => {
-    const ExtractorManager = new ExtractorManagerInstance()
     const animeTitle = anime ? detectTitleConfig(anime!.AnimeData.title) : "Sheeplayer"
+
+    const ExtractorManager = new ExtractorManagerInstance()
+    const DownloadManager = new DownloadManagerInstance()
+
+    let SubtitlesCache: Map<string, string> = new Map()
 
     const config = getConfig()
 
@@ -178,8 +183,6 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
     let sheepworker: SheepWorkerInstance | undefined
 
     let PlayerCleanup = false
-
-    let toast_fetch_id = ""
 
     const [player, updatePlayer] = createStore({
         initialize: true,
@@ -259,7 +262,9 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         chapter: undefined as string | undefined,
         chapterTime: undefined as string | undefined,
 
-        title: playerTitle
+        title: playerTitle,
+        
+        activeSubtitles: false
     })
 
     const [nerdStats, updateNerd] = createStore({
@@ -375,6 +380,8 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         PlayerCleanup = true
 
         ExtractorManager.clear()
+        DownloadManager.clear()
+        SubtitlesCache.clear()
 
         clearInterval(playerHideTimer)
         clearInterval(hideChapterButtonTimer)
@@ -459,7 +466,11 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         })
 
         /* IFDEF DEBUG|PROD */
-        await window.backend.changeHeader(unwrap(resolution.reqHeader));
+        try {
+            await window.backend.changeHeader(unwrap(resolution["reqHeader"]));
+        } catch (error) {
+            console.error("Failed Change Backend Header", error, resolution)
+        }
         /* ENDIF */
 
         updateSubtitle()
@@ -497,7 +508,11 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         SheePlayer.currentTime = videoRef.currentTime
 
         /* IFDEF DEBUG|PROD */
-        await window.backend.changeHeader(data["reqHeader"])
+        try {
+            await window.backend.changeHeader(unwrap(data["reqHeader"]));
+        } catch (error) {
+            console.error("Failed Change Backend Header", error, data)
+        }
         /* ENDIF */
 
         CheckDownloadContextMenu(data)
@@ -682,7 +697,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
 
         let configHLS: Partial<HlsConfig> = {
             enableWorker: config.Player.general.useHLSWorker,
-            lowLatencyMode: true,
+            // lowLatencyMode: true,
             workerPath: config.Player.general.useHLSWorker ? HLSWorker : undefined,
 
             autoStartLoad: player.isPlaying,
@@ -698,7 +713,29 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
             abrBandWidthFactor: 0.8,
             abrBandWidthUpFactor: 0.7,
 
-            debug: config.Developer.debugHLS
+            debug: config.Developer.debugHLS,
+
+            // fragLoadPolicy: {
+            //     default: {
+            //         maxTimeToFirstByteMs: 10000,
+            //         maxLoadTimeMs: 120000,
+            //         timeoutRetry: {
+            //             maxNumRetry: 10,
+            //             retryDelayMs: 500,
+            //             maxRetryDelayMs: 3000,
+            //             backoff: 'exponential'
+            //         },
+            //         errorRetry: {
+            //             maxNumRetry: 10,
+            //             retryDelayMs: 500,
+            //             maxRetryDelayMs: 3000,
+            //             backoff: 'exponential'
+            //         }
+            //     }
+            // },
+
+            handleMpegTsVideoIntegrityErrors: 'process',
+            forceKeyFrameOnDiscontinuity: true
         }
 
         let manifest_script: player_script_injector[] = player.playerData!["scripts"] ?? []
@@ -719,50 +756,52 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         class sheepLoader extends Hls.DefaultConfig.loader {
             load(context: any, config: any, callbacks: any) {
                 const now = performance.now()
-                request(context.url, { method: "GET", headers: player["currentResolution"]!["reqHeader"] }).then(async (data) => {
+                fetch(context.url, { method: "GET", headers: player["currentResolution"]!["reqHeader"] }).then(async (data) => {
                     try {
-                        let currentData: any = data.text
-                        if (data["status"] == 429) HLS?.destroy()
+                        if (data["status"] == 429) {
+                            HLS?.destroy()
+                            return
+                        }
 
                         /* IFDEF DEBUG */
                         console.warn("Player/HLS", data, context)
                         /* ENDIF */
 
-                        if (!data.success) {
+                        let currentData: string | ArrayBuffer | undefined
+                        let lengh = 0
+
+                        if (context.responseType == "text") {
+                            currentData = await data.text()
+                            lengh = currentData.length
+                        }
+                        if (context.responseType == "arraybuffer") {
+                            currentData = await data.arrayBuffer()
+                            lengh = currentData.byteLength
+                        }
+
+                        if (!data.ok || currentData == undefined) {
                             console.error("Player/HLS", context, data)
                             callbacks.onError({ type: 'network', details: data["statusText"], fatal: true, code: data["status"] }, context)
                             return
                         }
 
-                        if (context.responseType == "arraybuffer") currentData = data.buffer
-
                         if (hls_manifest_parser && context["responseType"] == "text") {
-                            currentData = await sheepworker!.function(hls_manifest_parser, data)
+                            currentData = await sheepworker!.unsafe_function(hls_manifest_parser, {
+                                url: data.url,
+                                text: currentData
+                            })
                         }
 
                         if (hls_arraybuffer_parser && context["responseType"] == "arraybuffer") {
-                            currentData = await sheepworker!.function(hls_arraybuffer_parser, data)
+                            currentData = await sheepworker!.unsafe_function(hls_arraybuffer_parser, {
+                                url: data.url,
+                                buffer: currentData
+                            })
                         }
 
-                        // for (let index = 0; index < manifest_script.length; index++) {
-                        //     const element = manifest_script[index];
-                        //     switch (element["type"]) {
-                        //         case "hls_manifest":
-                        //             if (context["responseType"] != "text") break
-
-                        //             currentData = await sheepworker!.function(element["code"], data)
-                        //             break
-                        //         case "hls_arraybuffer":
-                        //             if (context["responseType"] != "arraybuffer") break
-
-                        //             currentData = await sheepworker!.function(element["code"], data)
-                        //             break
-                        //     }
-                        // }
-
                         callbacks.onSuccess({ data: currentData, url: context.url }, {
-                            loaded: data.buffer.byteLength,
-                            total: data.buffer.byteLength,
+                            loaded: lengh,
+                            total: lengh,
                             abort: false,
                             retry: config.maxRetry,
                             chunkCount: 0,
@@ -849,6 +888,8 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
             if (config.Player.general.Autoplay) videoRef?.play()
         });
 
+        let lastRecovery = 0;
+
         tmpHls.on(Hls.Events.ERROR, (_event, data) => {
             console.error("Player/HLS", _event, data)
 
@@ -858,7 +899,16 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
 
             updatePlayer({ FatalError: data.fatal })
 
-            if (data.details == "bufferStalledError") tmpHls.startLoad(SheePlayer.currentTime)
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+                const now = Date.now();
+
+                if (now - lastRecovery > 5000) {
+                    lastRecovery = now;
+                    tmpHls.recoverMediaError();
+                }
+            } 
+
+            // if (data.details == "bufferStalledError") tmpHls.startLoad(SheePlayer.currentTime)
 
             if (data.fatal) {
                 let message: string | undefined
@@ -1081,7 +1131,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         player.playerData.listChapters.forEach(element => {
             let currentTime = event.currentTarget.currentTime
 
-            if (element.start == 0 && element.end == 0) return
+            if (element.start == 0 && element.end <= 5) return
 
             if (!(currentTime >= element.start && currentTime <= element.end)) return
 
@@ -1288,50 +1338,68 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         if (!videoRef) return
         if (!player.currentResolution) return
 
+        DownloadManager.clear()
+
         if (currentASSubtitles) {
             currentASSubtitles.dispose()
             currentASSubtitles = undefined
         }
-        removeToast(toast_fetch_id)
 
         if (sub.label == "Off" && sub.format == "", sub.lang == "", sub.url == "")
             return updatePlayer({ currentSubtitle: { url: "", format: "", lang: "", label: "Off" } })
 
-        const tmp_toast_fetch_id = toast(t("Fetching Subtitles"), { timer: false, type: "loading" })
-        toast_fetch_id = tmp_toast_fetch_id
+        const hashUrl = await CreateSHA256(sub.url) 
 
-        const data = await request(sub.url, {
-            headers: player.currentResolution["reqHeader"] ? player.currentResolution["reqHeader"] : window["animuHeader"]
-        })
+        if (SubtitlesCache.has(hashUrl)) {
+            RunSubtitlesOctopus(SubtitlesCache.get(hashUrl)!)
 
-        if (toast_fetch_id == tmp_toast_fetch_id) {
-            removeToast(toast_fetch_id)
-        } else {
+            updatePlayer({ currentSubtitle: sub })
             return
         }
 
-        if (!data["success"]) {
+        let data: string | undefined = undefined
+
+        try {
+            data = await DownloadManager.download(sub.url, {
+                header: player.currentResolution["reqHeader"] ? player.currentResolution["reqHeader"] : window["animuHeader"],
+                startMessage: "player.fetch_subs",
+                successMessage: "player.fetch_subs_success",
+                failedMessage: "player.failed_fetch_subs",
+                type: "string"
+            }) as string
+        } catch (error) {
+            console.error("player/DownloadManager", error)
+        }
+
+        if (!data) {
             console.error("Failed Load Subtitles", data, player.playerData, player.currentResolution)
-            toast(t("player.failed_fetch_subs"), { type: "error" })
             return
         }
-
-        let assContent = data["text"]
 
         if (["ass", "ssa"].includes(sub.format.toLowerCase()) == false) {
-            const content = CovnertToASS(assContent)
+            const content = CovnertToASS(data)
 
             if (!content) {
                 console.error("Player/Failed Subtitles Parse", data)
                 return toast(t("player.failed_fetch_subs"), { type: "error" })
             }
 
-            assContent = content
+            data = content
         }
+
+        SubtitlesCache.set(hashUrl, data)
+
+        RunSubtitlesOctopus(data)
+
+        updatePlayer({ currentSubtitle: sub })
+    }
+
+    function RunSubtitlesOctopus(content: string) {
+        if (!content) return
 
         let options = {
             video: videoRef,
-            subContent: assContent,
+            subContent: content,
             workerUrl: SubtitlesOctopusWasm,
             debug: false,
         };
@@ -1339,7 +1407,6 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         const octopus = new SubtitlesOctopus(options)
 
         currentASSubtitles = octopus
-        updatePlayer({ currentSubtitle: sub })
     }
 
     function changeAudioTrack(data: { id: number, lang?: string, label: string }) {
@@ -1472,22 +1539,24 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                 handlePictureInPicture()
                 break
             case convertKeybinds(config.Player.keybinds.toggleSubtitles.toLowerCase()).toLowerCase():
-                // toggleSubtitles()
+                toggleSubtitles()
                 break
             case convertKeybinds(config.Player.keybinds.skipOpeningEnding.toLowerCase()).toLowerCase():
                 clearChapterSkipTime()
                 break
 
-            case "f2":
-                if (!player.playerData) return
-                if (player.playerData["resolution"].length <= 0) {
-                    toast("No Resolution Found")
-                    return
-                }
-                window.api.downloader.download(JSON.parse(JSON.stringify(player.playerData)), `${detectTitleConfig(anime!["AnimeData"]["title"])} S01E${formatNumber(ep_metadata.current.ep)}`, detectTitleConfig(anime!["AnimeData"]["title"])).then(() => {
-                    console.log(detectTitleConfig(anime!["AnimeData"]["title"]), ep_metadata.current.ep, "Downloaded")
-                })
-                break
+            // case "f2":
+            //     if (!player.playerData) return
+            //     if (player.playerData["resolution"].length <= 0) {
+            //         toast("No Resolution Found")
+            //         return
+            //     }
+            //     // window.api.downloader.download(JSON.parse(JSON.stringify(player.playerData)), `${detectTitleConfig(anime!["AnimeData"]["title"])} S01E${formatNumber(ep_metadata.current.ep)}`, detectTitleConfig(anime!["AnimeData"]["title"])).then(() => {
+            //     //     console.log(detectTitleConfig(anime!["AnimeData"]["title"]), ep_metadata.current.ep, "Downloaded")
+            //     // })
+
+            //     DownloadManager.downloadm3u8(player.playerData)
+            //     break
         }
     })
 
@@ -1510,6 +1579,22 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
     /* END */
 
     /* Player_UI */
+
+    function toggleSubtitles() {
+        if (!currentASSubtitles) return
+
+        try {
+            if (ui.activeSubtitles) {
+                currentASSubtitles.canvas.style.display = "none"
+            } else {
+                currentASSubtitles.canvas.style.display = "block"
+            }
+
+            updateUI({ activeSubtitles: !ui.activeSubtitles })
+        } catch (error) {
+            console.error("Player/toggleSubtitles", error)
+        }
+    }
 
     function ActiveShowingUI() {
         updateUI({ isVisible: true, ShowMoreInformation: false })
@@ -1614,6 +1699,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         if (resp) HandleUIScreenshot(url, `${config.Player.screenShot.path}/screenshot${formatedDate}.png`)
         else toast(t("player.toastscreenshot.failed"), { type: "error" });
         /* ENDIF */
+        URL.revokeObjectURL(url)
     };
 
     function startChapterSkipTime(ch: { type: string, time: number }) {

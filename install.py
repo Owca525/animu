@@ -21,6 +21,7 @@ with open(f'{filePath}/package.json', 'r', encoding='utf-8') as f:
 deb = f"{filePath}/dist/animu-{ver}.deb"
 exe = f"{filePath}/dist/animu-{ver}-setup.exe"
 if system == "Windows":
+    subprocess.run(["npm", "run", "build:win"])
     subprocess.run([exe])
     exit(0)
 
@@ -28,10 +29,12 @@ if system != "Linux":
     exit(0)
 
 if shutil.which("apt"):
+    subprocess.run(["npm", "run", "build:linux:deb"])
     subprocess.run(["sudo", "apt", "install", deb])
     exit(0)
 
 if shutil.which("pacman"):
+    subprocess.run(["npm", "run", "build:linux:deb"])
     tmp_dir = tempfile.mkdtemp()
     tmpdeb = f"{tmp_dir}/animu-{ver}.deb"
 

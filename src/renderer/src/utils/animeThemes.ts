@@ -1,5 +1,3 @@
-import { Database, ParamsObject } from "sql.js"
-import SQL from "./database"
 import { checkTimeDriffrentUnix, dateToUnix, request } from "./functions"
 import { animeOpeningsFormat } from "./types"
 
@@ -53,75 +51,48 @@ query ($id: [Int!]) {
 }
 `
 
-const STORAGE_KEY = "animeThemesCache"
+function AddCache(id: number, data: animeOpeningsFormat[]) {
 
-const savedDb = localStorage.getItem(STORAGE_KEY);
+  const cache = localStorage.getItem("animeThemesCacheObject")
 
-let db: Database
-
-if (savedDb) {
-  db = new SQL.Database(
-    Uint8Array.from(atob(savedDb), c => c.charCodeAt(0))
-  )
-} else {
-  db = new SQL.Database();
-  db.run(`
-    CREATE TABLE IF NOT EXISTS cache (
-        id INTEGER PRIMARY KEY,
-        data TEXT,
-        time INTEGER
-    )
-`, []);
-}
-
-export function SaveAnimeThemesCache(id: number, cache: animeOpeningsFormat[]) {
   try {
-    if (CheckAimeThemesCache(id)) {
-      db.run("UPDATE cache SET data = ?, time = ? WHERE id = ?", [id, JSON.stringify(cache), dateToUnix(new Date().toString())]);
-    } else {
-      db.run("INSERT INTO cache (id, data, time) VALUES (?, ?, ?)", [id, JSON.stringify(cache), dateToUnix(new Date().toString())]);
+    if (!cache) {
+      localStorage.setItem("animeThemesCacheObject", JSON.stringify([...new Map<string, { data: animeOpeningsFormat[], time: number }>([[`${id}`, { data: data, time: dateToUnix(new Date().toString()) }]])]))
+      return
     }
 
-    const data = db.export();
+    const newMap = new Map<string, { data: animeOpeningsFormat[], time: number }>(JSON.parse(cache!))
 
-    const binary = Array.from(data)
-      .map(byte => String.fromCharCode(byte))
-      .join("");
+    newMap.set(`${id}`, { data: data, time: dateToUnix(new Date().toString()) })
 
-    localStorage.setItem(STORAGE_KEY, btoa(binary));
+    localStorage.setItem("animeThemesCacheObject", JSON.stringify([...newMap]))
+
   } catch (error) {
-    console.error("AnimeThemes/SaveAnimeThemesCache", error)
+    console.error("AnimeThemes/AddCache", error, id, data)
   }
+
 }
 
-export function CheckAimeThemesCache(id: number) {
+function GetCache(id: number) {
   try {
-      const stmt = db.prepare(
-          "SELECT * FROM cache WHERE id = ?"
-      );
+    const cache = localStorage.getItem("animeThemesCacheObject")
 
-      stmt.bind([id]);
+    if (!cache) return
 
-      let row: ParamsObject | undefined = undefined;
+    const newMap = new Map<string, { data: animeOpeningsFormat[], time: number }>(JSON.parse(cache))
 
-      if (stmt.step()) {
-          row = stmt.getAsObject();
-      }
-
-      stmt.free();
-
-      return row;
+    return newMap.get(`${id}`)
   } catch (error) {
-    console.error("AnimeThemes/CheckAimeThemesCache", error)
+    console.error("AnimeThemes/GetCache", error, id)
     return
   }
 }
 
 export async function requestAnimeMedia(anilistID: number): Promise<animeOpeningsFormat[]> {
-  const cache = CheckAimeThemesCache(anilistID)
+  const cache = GetCache(anilistID)
 
   try {
-    if (cache && cache["data"] && checkTimeDriffrentUnix(undefined, Number(cache["time"]))["day"] < 31) return JSON.parse(`${cache["data"]}`)
+    if (cache && checkTimeDriffrentUnix(undefined, cache["time"])["day"] < 31) return cache["data"]
   } catch (error) {
     console.error("AnimeThemes/requestAnimeMedia", error)
   }
@@ -165,6 +136,7 @@ export async function requestAnimeMedia(anilistID: number): Promise<animeOpening
     }
   }
 
-  SaveAnimeThemesCache(anilistID, list)
+  AddCache(anilistID, list)
+
   return list
 }

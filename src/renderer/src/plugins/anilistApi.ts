@@ -10,7 +10,7 @@ import {
   SearchResponse,
   UserData,
 } from '@renderer/utils/types';
-import { convertDateToDateObject, ConvertStringToNumber, CreateSHA256, dateToUnix, genYearsList, request, saveConfig, timeCovertToMs } from '@renderer/utils/functions';
+import { convertDateToDateObject, ConvertStringToNumber, dateToUnix, genYearsList, request, saveConfig } from '@renderer/utils/functions';
 
 const defaultPageSize = 20
 
@@ -67,6 +67,9 @@ const animeData = `
         timeUntilAiring
         episode
       }
+`
+
+const MoreAnimeData = `
       characters(perPage: 30) {
         edges {
           role
@@ -120,6 +123,9 @@ const animeData = `
           }
         }
       }
+`
+
+const AnimeRecomendation = `
       recommendations(page: 1, perPage: 10) {
         nodes {
           mediaRecommendation {
@@ -230,7 +236,7 @@ query AiringAnimes($page: Int, $perPage: Int, $sort: [AiringSort], $airingAtGrea
         episode
 
         media {
-          ${animeData}
+          ${animeData + MoreAnimeData}
         }
       }
     }
@@ -282,7 +288,7 @@ fragment mediaListEntry on MediaList {
   }
 
   media {
-    ${animeData}
+    ${animeData + MoreAnimeData}
   }
 }`
 
@@ -373,7 +379,7 @@ query(
   $type: MediaType
 ) {
   Media(id: $id, type: $type) {
-    ${animeData}
+    ${animeData + MoreAnimeData + AnimeRecomendation}
   }
 }
 `;
@@ -432,10 +438,12 @@ function Convert(convert: any): cardData {
   let recommendations: AnimeData["recommendations"] = []
 
   try {
-    for (let index = 0; index < convert.characters.edges.length; index++) {
-      const element = convert.characters.edges[index];
-      if (element.voiceActors.length === 0) characters.push({ role: element.role, character: { id: element.node.id, image: element.node.image.large, name: element.node.name.full } })
-      else characters.push({ role: element.role, character: { id: element.node.id, image: element.node.image.large, name: element.node.name.full }, voiceActor: { id: element.voiceActors[0].id, image: element.voiceActors[0].image.large, name: element.voiceActors[0].name.full } })
+    if (convert.characters) {
+      for (let index = 0; index < convert.characters.edges.length; index++) {
+        const element = convert.characters.edges[index];
+        if (element.voiceActors.length === 0) characters.push({ role: element.role, character: { id: element.node.id, image: element.node.image.large, name: element.node.name.full } })
+        else characters.push({ role: element.role, character: { id: element.node.id, image: element.node.image.large, name: element.node.name.full }, voiceActor: { id: element.voiceActors[0].id, image: element.voiceActors[0].image.large, name: element.voiceActors[0].name.full } })
+      }
     }
   } catch (error) { console.error("AnilistApi/Convert", error) }
 
@@ -475,10 +483,10 @@ function Convert(convert: any): cardData {
     AnimeData: {
       ...convert,
       coverImage: convert.coverImage.extraLarge ? convert.coverImage.extraLarge : convert.coverImage.large,
-      studios: convert.studios.edges.map((studio) => studio.node.name),
-      characters: characters,
-      recommendations,
-      relations
+      studios: convert.studios ? convert.studios.edges.map((studio) => studio.node.name) : [],
+      characters: characters.length <= 0 ? undefined : characters,
+      recommendations: recommendations.length <= 0 ? undefined : recommendations,
+      relations: relations.length <= 0 ? undefined : relations
     },
   }
 }
@@ -494,65 +502,28 @@ function getHeader() {
 
 type anilistVariable = { [key: string]: string | number | boolean | string[] } | Anilist_ListMutation
 
-let globalAnilistCache: {
-  data: { text: string, json: { [key: string]: any } | undefined, buffer: Buffer, status: number, statusText: string, url: string, success: boolean, responseHeader: Map<string, string> },
-  timer: NodeJS.Timeout
-  hash: string
-}[] = []
-
-
-async function addToAnilistCache(timer: number, object: { query: string, variables: anilistVariable }, response: any) {
-  const hash = await CreateSHA256(JSON.stringify(object))
-  globalAnilistCache = [...globalAnilistCache, {
-    data: response,
-    timer: setTimeout(() => {
-      globalAnilistCache = globalAnilistCache.filter((el) => el.hash != hash)
-    }, timer),
-    hash: hash
-  }]
-}
-
-async function findAnilistCache(object: { query: string, variables: anilistVariable }) {
-  const hash = await CreateSHA256(JSON.stringify(object))
-  const finded = globalAnilistCache.find((el) => el["hash"] == hash)
-  if (finded) return finded.data
-  return undefined
-}
 
 // WHY THE FUCK THIS DOESN'T WORK IF I CALL window.api.request.post IN CreateHomePage
 // Jeśli api anilist jest offline to daje "Forbidden" w statusText i error 403 request 
-async function sendPost(variable: anilistVariable, query: string, timer = 0) {
-  const cache = await findAnilistCache({ query: query, variables: variable })
-  if (cache) return cache
-
+async function sendPost(variable: anilistVariable, query: string) {
   const response = await request(
     "https://graphql.anilist.co",
     { method: "POST", headers: getHeader(), body: JSON.stringify({ query: query, variables: variable }) },
-    window.api ? false : true
   )
-  if (response.json && response.success && timer > 0) {
-    await addToAnilistCache(timer, { query: query, variables: variable }, response)
-  }
 
   return response
 }
 
-async function sendToApi(variable: anilistVariable, query: string, timer = 0): Promise<cardData[]> {
-
-  const cache = await findAnilistCache({ query: query, variables: variable })
-  if (cache) return cache.json!.data.Page.media.map((data) => Convert(data))
+async function sendToApi(variable: anilistVariable, query: string): Promise<cardData[]> {
 
   let data = await request(
     "https://graphql.anilist.co",
     { method: "POST", headers: getHeader(), body: JSON.stringify({ query: query, variables: variable }) },
-    window.api ? false : true
   )
   if (!data.success || !data.json) {
     console.warn("Failed Anilist/sendToApi Request", data)
     return []
   }
-
-  if (timer > 0) addToAnilistCache(timer, { query: query, variables: variable }, data)
 
   return data.json.data.Page.media.map((data) => Convert(data))
 }
@@ -592,9 +563,9 @@ async function fetchCategory(params: any, title: string): Promise<containerData>
   const globalParams = params
   let container: containerData = {
     title: title,
-    data: await sendToApi(params, replacePageInGraphicApi(graphicApi, defaultPageSize.toString()), timeCovertToMs({ min: 5 })),
+    data: await sendToApi(params, replacePageInGraphicApi(graphicApi, defaultPageSize.toString())),
     onScrollDownFunction: async (_search, page, _params) => {
-      let resp = await sendToApi({ ...globalParams, page: page }, replacePageInGraphicApi(graphicApi, defaultPageSize.toString()), timeCovertToMs({ min: 5 }));
+      let resp = await sendToApi({ ...globalParams, page: page }, replacePageInGraphicApi(graphicApi, defaultPageSize.toString()));
       return {
         maxPage: defaultPageSize,
         content: resp,
@@ -733,7 +704,7 @@ export default class AnilistApi implements informationPluginFormat {
       }
 
       try {
-        let response = await sendPost(variables, graphicAiringAnime, timeCovertToMs({ hour: 1 }))
+        let response = await sendPost(variables, graphicAiringAnime)
         if (!response.success || !response.json) return animeList
 
         animeList = [...animeList, ...response.json["data"]["Page"]["airingSchedules"].map((v) => {
@@ -782,7 +753,7 @@ export default class AnilistApi implements informationPluginFormat {
         if (params.airing) variables = { ...variables, status: params.airing.toUpperCase() }
       }
 
-      const resp = await sendPost(variables, replacePageInGraphicApi(graphicApi, defaultPageSize.toString()), timeCovertToMs({ min: 5 }))
+      const resp = await sendPost(variables, replacePageInGraphicApi(graphicApi, defaultPageSize.toString()))
       if (!resp["json"] || !resp["success"]) return { content: [], maxPage: defaultPageSize, nextPage: false }
 
       return {
@@ -808,7 +779,7 @@ export default class AnilistApi implements informationPluginFormat {
         isAdult: false,
         nextSeason: season.nextSeason,
         nextYear: season.nextYear,
-      }, replacePageInGraphicApi(graphicHomeApi, defaultPageSize.toString()), timeCovertToMs({ min: 10 }))
+      }, replacePageInGraphicApi(graphicHomeApi, defaultPageSize.toString()))
 
       if (!data.success || !data.json) {
         console.warn("home/anilistapi Failed Request", data)
@@ -861,7 +832,7 @@ export default class AnilistApi implements informationPluginFormat {
   }
   anime = async (id: string) => {
     try {
-      let req = await sendPost({ id: id, type: "ANIME" }, graphicApIDAnime, timeCovertToMs({ min: 5 }))
+      let req = await sendPost({ id: id, type: "ANIME" }, graphicApIDAnime)
       if (!req.success || !req.json) return
       return Convert(req.json.data.Media).AnimeData
     } catch (error) {
@@ -872,7 +843,7 @@ export default class AnilistApi implements informationPluginFormat {
 
   getManga = async (id: string) => {
     try {
-      let req = await sendPost({ id: id, type: "MANGA" }, graphicApIDAnime, timeCovertToMs({ min: 5 }))
+      let req = await sendPost({ id: id, type: "MANGA" }, graphicApIDAnime)
       if (!req.success || !req.json) return
       return Convert(req.json.data.Media).AnimeData
     } catch (error) {

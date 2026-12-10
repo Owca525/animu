@@ -244,23 +244,14 @@ export function getWeek() {
  * @param {boolean} [noCors=false] 
  * @returns {Promise<{ text: string, json: { [key: string]: any } | undefined, buffer: Buffer, status: number, statusText: string, url: string, success: boolean, responseHeader: Map<string, string> }>} 
  */
-export async function request(url, options, noCors = false) {
+export async function request(url, options) {
     try {
 
-        if (context) return await context["request"](url, options, noCors)
+        // if (context) return await context["request"](url, options, noCors)
 
-        let server = "/api/request"
-        if (window["serverPort"]) server = `http://localhost:${window["serverPort"]}/api/request`
-        const response = await fetch(noCors ? url : server, noCors ? options : {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                url: url,
-                requestOptions: options
-            })
-        })
+        // let server = "/api/request"
+        // if (window["serverPort"]) server = `http://localhost:${window["serverPort"]}/api/request`
+        const response = await fetch(url, options)
         const respTextClone = response.clone()
         let text = "";
         try {
@@ -272,13 +263,7 @@ export async function request(url, options, noCors = false) {
 
         try {
             jsontext = await response.json()
-        } catch (error) {
-            if (noCors == false) {
-                throw new Error("Failed Request")
-            }
-        }
-
-        if (noCors == false) return jsontext
+        } catch (error) {}
 
         return {
             text: text,

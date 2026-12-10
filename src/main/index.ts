@@ -24,10 +24,15 @@ import { ParseINI } from './iniParser';
 import { t } from './i18n'
 import { yt_dlpInstance } from './ytdlpHandler'
 import { getThemeList } from './theme'
-import { Server } from './server/main'
+// import { Server } from './server/main'
 import { DefaultUserData } from './user'
 
-const server = new Server
+// I added this because i have Child process crash: { type: 'GPU', reason: 'crashed', exitCode: 132, serviceName: 'GPU' }
+/* IFDEF DEBUG */
+app.disableHardwareAcceleration();
+/* ENDIF */
+
+// const server = new Server
 export let mainWindow: BrowserWindow | undefined
 export let userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.7778.254 Safari/537.36"
 
@@ -134,11 +139,24 @@ async function createWindow() {
     details.requestHeaders['User-Agent'] = userAgent
     details.requestHeaders['sec-ch-ua-platform'] = '"Windows"';
 
+    // TODO: Remove This
     if (isUserInPlayer) {
       details.requestHeaders = {
         ...details.requestHeaders,
         ...customheader
       } as any
+    }
+
+    try {
+      if (details.requestHeaders["animuHeader"]) {
+        details.requestHeaders = {
+          ...details.requestHeaders,
+          ...JSON.parse(details.requestHeaders["animuHeader"])
+        }
+        delete details.requestHeaders["animuHeader"]
+      }
+    } catch (error) {
+      console.error("[Backend] Failed Parse Header", error)
     }
 
     callback({ requestHeaders: details.requestHeaders });
@@ -155,7 +173,7 @@ async function createWindow() {
   })
 
   mainWindow.on('close', (e) => {
-    if (config.General.Window.trayIconClose) return
+    if (config.General.Window.trayIconClose) return process.exit(0)
     if (!mainWindow) return
     e.preventDefault()
     mainWindow.hide()
@@ -274,7 +292,7 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => {
-  server.instance.close()
+  // server.instance.close()
   if (process.platform !== 'darwin') {
     app.quit()
   }
@@ -366,12 +384,37 @@ function detectInIConfig() {
 }
 
 app.on('render-process-gone', (_event, _webContents, details) => {
-  console.error('RENDERER CRASH', details)
+  console.error('[RENDERER CRASH]: ', details)
+  const notification = new Notification({
+    title: 'Animu',
+    icon: icon,
+    body: "Animu Render has crashed (details in terminal)",
+  });
+  notification.show()
 })
 
 app.on('child-process-gone', (_event, details) => {
-  console.error('CHILD PROCESS CRASH', details)
+  console.error('[CHILD PROCESS CRASH]: ', details)
+  const notification = new Notification({
+    title: 'Animu',
+    icon: icon,
+    body: "Animu Child Process has crashed (details in terminal)",
+  });
+  notification.show()
 })
+
+// app.on('gpu-info-update', async () => {
+//     console.log('[GPU FEATURES]:', app.getGPUFeatureStatus());
+
+//     try {
+//         console.log(
+//             '[GPU DETAILS]:',
+//             await app.getGPUInfo('complete')
+//         );
+//     } catch (error) {
+//         console.error('[GPU INFO ERROR]:', error);
+//     }
+// });
 
 process.on('SIGINT', () => {
   process.exit(0)
@@ -382,12 +425,12 @@ process.on('unhandledRejection', console.error)
 
 ipcMain.handle('backend:refresh', () => initialBackend());
 
-ipcMain.handle('initialMetadata', async () => ({ 
-  config: config, 
-  history: historyData, 
-  animulist: checkDatabase(), 
+ipcMain.handle('initialMetadata', async () => ({
+  config: config,
+  history: historyData,
+  animulist: checkDatabase(),
   theme: getThemeList(checkConfigFolder("themes")),
-  port: server.port,
+  port: 0,
   user: user_data,
   user_lang: await GetUserLangs(),
   node_ver: process.versions.node,

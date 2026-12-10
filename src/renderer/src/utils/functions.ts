@@ -449,21 +449,12 @@ export function updateObject<T, U>(path: string, value: U, object: T): T {
     return newObject
 }
 
-export async function request(url: string, options: RequestInit = {}, noCors: boolean = false): Promise<{ text: string, json: { [key: string]: any } | undefined, buffer: Buffer, status: number, statusText: string, url: string, success: boolean, responseHeader: Map<string, string> }> {
+export async function request(url: string, options: RequestInit = {}): Promise<{ text: string, json: { [key: string]: any } | undefined, buffer: Buffer, status: number, statusText: string, url: string, success: boolean, responseHeader: Map<string, string> }> {
     options = JSON.parse(JSON.stringify(options))
     url = unwrap(url)
     try {
-        /* IFDEF WEB */
-        const response = await fetch(noCors ? url : "/api/request", noCors ? options : {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                url: url,
-                requestOptions: options
-            })
-        })
+        const response = await fetch(url, options)
+
         const respTextClone = response.clone()
         let text = "";
         try {
@@ -475,13 +466,7 @@ export async function request(url: string, options: RequestInit = {}, noCors: bo
 
         try {
             jsontext = await response.json()
-        } catch (error) {
-            if (noCors == false) {
-                throw new Error("Failed Request")
-            }
-        }
-
-        if (noCors == false) return jsontext
+        } catch (error) {}
 
         return {
             text: text,
@@ -493,11 +478,10 @@ export async function request(url: string, options: RequestInit = {}, noCors: bo
             success: response.ok,
             responseHeader: response.headers as any
         };
-        /* ENDIF */
 
-        /* IFDEF DEBUG|PROD */
-        return await window.api.request(url, options)
-        /* ENDIF */
+        // /* IFDEF DEBUG|PROD */
+        // return await window.api.request(url, options)
+        // /* ENDIF */
     } catch (error) {
         console.error("error in requestGET", error)
         return {
@@ -913,10 +897,10 @@ export async function fetchAnimeDeepLink(deeplink: string) {
     if (!anime) return
 
     const infoPlugin = getInformationPlugin()
-    const idToast = toast(t("notification.fetchinganime"), { type: "loading", timer: true })
+    const idToast = toast(t("notification.fetchinganime"), { type: "loading", noTimer: true })
     const response = await infoPlugin.anime(anime.animeID)
-    if (!response) return updateToast(idToast, t("notification.failedanime"), { type: "error", timer: false })
-    updateToast(idToast, t("notification.successanime"), { type: "success", timer: false })
+    if (!response) return updateToast(idToast, t("notification.failedanime"), { type: "error", noTimer: false })
+    updateToast(idToast, t("notification.successanime"), { type: "success", noTimer: false })
 
     if (!anime.player) {
         informationCache.update({ anime: response })
@@ -924,12 +908,12 @@ export async function fetchAnimeDeepLink(deeplink: string) {
         return
     }
 
-    const toastID = toast(t("notification.episodesfetching"), { type: "loading", timer: true })
+    const toastID = toast(t("notification.episodesfetching"), { type: "loading", noTimer: true })
     const currentPLugin = await pluginManager.changePlayerPlugin(anime.player.plugin)
     const episodeList = await currentPLugin.extractOnlyEpisodesList(anime.player.type, anime.player.id);
 
     if (episodeList.length <= 0) {
-        updateToast(toastID, t("notification.episodesfailed"), { type: "error", timer: false })
+        updateToast(toastID, t("notification.episodesfailed"), { type: "error", noTimer: false })
         return
     }
 
@@ -1277,13 +1261,12 @@ export function sortCharacterType(content: AnimeData["characters"]) {
     if (!content) return []
 
     const priority = {
-        "MAIN": 0,
-        "SUPPORTING": 1,
+        "MAIN": 1,
+        "SUPPORTING": 2,
+        "BACKGROUND": 3
     };
 
-    return content.sort((a, b) => {
-        return (priority[a.role] ?? 999) - (priority[b.role] ?? 999);
-    });
+    return content.sort((a, b) => (priority[a.role] ?? 999) - (priority[b.role] ?? 999));
 }
 
 export function sortRelationType(content: AnimeData["relations"]) {
@@ -1295,9 +1278,7 @@ export function sortRelationType(content: AnimeData["relations"]) {
         "PREQUEL": 2
     };
 
-    return content.sort((a, b) => {
-        return (priority[a.relationType] ?? 999) - (priority[b.relationType] ?? 999);
-    });
+    return content.sort((a, b) => (priority[a.relationType] ?? 999) - (priority[b.relationType] ?? 999));
 }
 
 export async function GenerateSha256(text: string) {
@@ -1682,3 +1663,99 @@ export async function SendRecomendAnime() {
     })
 
 }
+
+// TODO: End this
+export function ConvertToNewFormat() {
+    const history = window["initialMetadata"]["history"]
+    const animulist = window["initialMetadata"]["animulist"]
+    let finnall: cardData[] = []
+
+    for (let index = 0; index < history.length; index++) {
+        const element = history[index];
+        const aFinded = animulist.find(v => v["AnimeData"]["id"] == element["AnimeData"]["id"]) ?? {}
+
+        finnall.push({
+            AnimeData: {
+                ...element["AnimeData"],
+                id: { "anilist": element["AnimeData"]["id"] } as any
+            },
+            saveData: element["saveData"],
+            animulist: aFinded["animulist"]
+        })
+    }
+
+    for (let index = 0; index < animulist.length; index++) {
+        const element = animulist[index];
+        const hFinded = history.find(v => v["AnimeData"]["id"] == element["AnimeData"]["id"])
+        if (hFinded) continue
+        finnall.push({
+            ...element,
+           AnimeData: {
+                ...element["AnimeData"],
+                id: { "anilist": element["AnimeData"]["id"] } as any
+            },
+        })
+    }
+
+    console.log(finnall)
+
+    localStorage.setItem("animu_database", JSON.stringify(finnall))
+}
+
+export function GetAnime(id: string, name?: string): cardData | undefined {
+    try {
+        const database: cardData[] = JSON.parse(localStorage.getItem("animu_database")!)
+
+        if (name) return database.find(e => e["AnimeData"]["id"][name] == id)
+        
+        return database.find(e => Object.values(e["AnimeData"]["id"]).find(v => v == id))
+    } catch (error) {
+        console.error("GetAnime", error)
+        return undefined
+    }
+}
+
+export function GetHistory(): { history: cardData[], continue: cardData[] } | undefined {
+    try {
+        const database: cardData[] = JSON.parse(localStorage.getItem("animu_database")!).filter(v => v["saveData"])
+        
+        return { 
+            history: database.map((value) => ({ ...value, saveData: { ...value.saveData, last_Time: 0, isStarted: false } } as cardData)),
+            continue: database.filter(e => e.saveData!.last_Time != 0 || e.saveData!.isStarted)
+        }
+    } catch (error) {
+        console.error("GetHistory", error)
+        return undefined
+    }
+}
+
+export function GetAnimulist() {
+    try {
+        return JSON.parse(localStorage.getItem("animu_database")!).filter(v => v["animulist"])
+    } catch (error) {
+        console.error("GetAnimulist", error)
+        return []
+    }
+}
+
+export function getAnimeAnimulist(id: string, name: string): cardData | undefined {
+    try {
+        const tmp = GetAnime(id, name)
+        if (!tmp) return
+        if (!tmp["animulist"]) return
+        return tmp
+    } catch (error) {
+        console.error("getAnimeAnimulist", error)
+        return undefined
+    }
+}
+
+window["ConvertToNewFormat"] = ConvertToNewFormat;
+window["GetHistory"] = GetHistory;
+window["GetAnimulist"] = GetAnimulist;
+window["GetAnime"] = (id, name) => {
+    console.time("GetAnime")
+    const tmp = GetAnime(id, name)
+    console.timeEnd("GetAnime")
+    return tmp
+};
