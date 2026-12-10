@@ -327,7 +327,7 @@ function information() {
 
         const lastTime = information["cache"]["saveData"]["lastAnimeDataUpdate"]
 
-        if (information["cache"].anime.status != "RELEASING" || (!lastTime && calculateDays(lastTime, dateToUnix(new Date().toString())) <= -1) || config.information.alwaysUpdateAnime) {
+        if (information["cache"].anime.status != "RELEASING" || (!lastTime && calculateDays(lastTime, dateToUnix()) <= -1) || config.information.alwaysUpdateAnime) {
             await FetchAnimeForinformation()
 
             const tmpData = information["cache"]
@@ -335,7 +335,7 @@ function information() {
                 ...information["cache"],
                 saveData: {
                     ...information["cache"]["saveData"],
-                    lastAnimeDataUpdate: dateToUnix(new Date().toString())
+                    lastAnimeDataUpdate: dateToUnix()
                 } as indentityPlayer
             }
 
@@ -480,7 +480,7 @@ function information() {
                 pluginName: getPlayerPLugin()?.metadata.name,
                 episode: episode,
                 episodes: episodes,
-                lastEpisodesUpdate: dateToUnix(new Date().toString())
+                lastEpisodesUpdate: dateToUnix()
             },
             episodelist: episodes,
             animulist: tmp.animulist,
@@ -730,11 +730,11 @@ function information() {
                                                             episode: "1",
                                                             type: "sub",
                                                             isStarted: true,
-                                                            lastAnimeDataUpdate: dateToUnix(new Date().toString()),
+                                                            lastAnimeDataUpdate: dateToUnix(),
                                                         } : tmp.saveData
                                                     },
-                                                    added: dateToUnix(new Date().toString()),
-                                                    lastupdate: dateToUnix(new Date().toString())
+                                                    added: dateToUnix(),
+                                                    lastupdate: dateToUnix()
                                                 })
                                                 if (!resp) return toast("Failed Add Anime to Waiting Playlist", { type: "error" })
                                                 else {

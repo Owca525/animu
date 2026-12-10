@@ -4,9 +4,9 @@ import { useNavigate } from "@solidjs/router";
 import { JSX, Show } from "solid-js";
 import { OpenContextMenu } from "@renderer/utils/context/ContextMenu";
 import {
-  checkTimeDriffrentUnix,
   convertSeconds,
   detectTitleConfig,
+  DiffrentTime,
   getGradientColor,
   SaveToClipboard,
 } from "@renderer/utils/functions";
@@ -60,7 +60,7 @@ function Card(props: CardProps) {
 
       try {
 
-        if (props.card.AnimeData.status == "FINISHED" && saveData["lastEpisodesUpdate"] && checkTimeDriffrentUnix(new Date().toString(), saveData["lastEpisodesUpdate"])["hour"] < 168 && Array.isArray(saveData["episodes"])) {
+        if (props.card.AnimeData.status == "FINISHED" && saveData["lastEpisodesUpdate"] && DiffrentTime(saveData["lastEpisodesUpdate"], { hour: 168 }) && Array.isArray(saveData["episodes"])) {
 
           episodeList = saveData["episodes"]
 

@@ -14,9 +14,9 @@ import {
   changeTheme,
   checkAnimeTodayReleaseEpisode,
   checkDate,
-  checkTimeDriffrentUnix,
   dateToUnix,
   deepMerge,
+  DiffrentTime,
   FetchWeekCalendary,
   SendRecomendAnime,
   timeCovertToMs,
@@ -167,9 +167,10 @@ function App() {
       /* ENDIF */
 
       try {
-        const tmp = JSON.parse(localStorage.getItem("pluginStatusCachce") as any)
-        const time = checkTimeDriffrentUnix(new Date().toString(), tmp["time"])
-        if (time["min"] > 44 && time["hour"] >= 0) localStorage.removeItem("pluginStatusCachce")
+
+        if (DiffrentTime(JSON.parse(localStorage.getItem("pluginStatusCachce")!)["time"], { hour: 1 })) 
+          localStorage.removeItem("pluginStatusCachce")
+
       } catch (error) { }
 
       await pluginManager.initialPlugins()
@@ -277,7 +278,7 @@ function App() {
     if (!loadedConnfig.backup.enable) return
     if (!checkDate(loadedConnfig.backup.lastCheck, loadedConnfig.backup.check)) return
     CreateBackup()
-    saveConfig(updateObject("backup.lastCheck", dateToUnix(new Date().toString()), loadedConnfig))
+    saveConfig(updateObject("backup.lastCheck", dateToUnix(), loadedConnfig))
     window.backend.refresh()
     /* ENDIF */
   }
@@ -345,16 +346,12 @@ function initialServices() {
       active: true,
       execute: async () => {
         try {
-          const tmp = JSON.parse(localStorage.getItem("pluginStatusCachce") as any)
-          const time = checkTimeDriffrentUnix(undefined, tmp["time"])
-          if (time["min"] > 359 && time["hour"] >= 0) localStorage.removeItem("pluginStatusCachce")
+          await pluginManager.checkStatusServerInPlugins(DiffrentTime(JSON.parse(localStorage.getItem("pluginStatusCachce")!)["time"], { hour: 7 }))
         } catch (error) { }
-
-        await pluginManager.checkStatusServerInPlugins(localStorage.getItem("pluginStatusCachce") == undefined)
       },
       name: "services.plugin_name",
       description: "services.plugin_desc",
-      activeTime: timeCovertToMs({ min: 360 })
+      activeTime: timeCovertToMs({ hour: 8 })
     },
     {
       active: !window["animuAppInfo"]["flags"]["WEB"] && config.update.type == "On Start",

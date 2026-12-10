@@ -176,7 +176,7 @@ const Home = () => {
             />
           </div>
           <Show when={getHomeCache().activePage == "global.schedule"}>
-            <Input type="week" defaultValue={unixToDateTime(dateToUnix(new Date().toString())).split(" ")[0]} onInput={setCalendary} />
+            <Input type="week" defaultValue={unixToDateTime(dateToUnix()).split(" ")[0]} onInput={setCalendary} />
           </Show>
         </div>
         <div class='home-header-right'>

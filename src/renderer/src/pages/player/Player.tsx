@@ -1247,8 +1247,8 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                     animulist: {
                         ...anime.animulist,
                         status: "COMPLETED",
-                        endWatch: anime.animulist.endWatch ? anime.animulist.endWatch : dateToUnix(new Date().toString()),
-                        lastUpdate: dateToUnix(new Date().toString()),
+                        endWatch: anime.animulist.endWatch ? anime.animulist.endWatch : dateToUnix(),
+                        lastUpdate: dateToUnix(),
                         progress: anime.AnimeData.episodes ? anime.AnimeData.episodes : ep_metadata.list.length
                     }
                 })

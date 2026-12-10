@@ -194,7 +194,7 @@ export function convertText(text) {
  * @returns {number} 
  */
 export function dateToUnix(dateStr) {
-    const date = new Date(dateStr);
+    const date = new Date(dateStr ?? new Date().toString());
     return Math.floor(date.getTime() / 1000);
 }
 

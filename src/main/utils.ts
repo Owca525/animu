@@ -428,8 +428,8 @@ export async function advanceRequest(url: string, options: RequestInit = { heade
     }
 }
 
-export function dateToUnix(dateStr: string): number {
-    const date = new Date(dateStr);
+export function dateToUnix(dateStr?: string): number {
+    const date = new Date(dateStr ?? new Date().toString());
     return Math.floor(date.getTime() / 1000);
 }
 

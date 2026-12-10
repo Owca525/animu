@@ -6,7 +6,7 @@ import { writeFileSync } from "fs";
 
 export const DefaultUserData: UserData = {
     username: "User",
-    created_date: dateToUnix(new Date().toString()),
+    created_date: dateToUnix(),
     animu_time: 0
 }
 

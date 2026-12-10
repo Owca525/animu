@@ -1,7 +1,7 @@
 import { FilterPluginsParams, informationPluginFormat, playerPluginInstanceFormat, AnimeData, cardData, episodeList, episodeMetadata, playerData, PluginManagerFormat, informationPluginInstanceFormat, playerPluginFormat, PluginMetadataFormat, PluginLoadedFormat, WorkerWrapperInstance, containerData, pluginRepoExpanded, SearchResponse, serverStatusData, PluginConfigFormat, UserData, animulistProps } from "./types";
 import { getPlayerPluginList, setInformationPlugin, setPlayerPlugin, setPluginRepo } from "./stores/plugins";
 import { getConfig } from "./stores/config";
-import { checkTimeDriffrentUnix, CreateSHA256, dateToUnix, detectIndex, getPluginsList, request, requestCloudflare, updateObject } from "./functions";
+import { CreateSHA256, dateToUnix, detectIndex, DiffrentTime, getPluginsList, request, requestCloudflare, updateObject } from "./functions";
 import semver from "semver";
 import pluginFunctions from "./pluginFunctions.js?raw"
 import { defaultConfigWeb, saveConfig } from "./FilesManager/config";
@@ -865,8 +865,8 @@ export class PluginManager implements PluginManagerFormat {
         let cache: Map<string, PluginLoadedFormat["serverStatus"]> = new Map()
         try {
             const tmp = JSON.parse(localStorage.getItem("pluginStatusCachce") as any)
-            const time = checkTimeDriffrentUnix(new Date().toString(), tmp["time"])
-            if (time["min"] < 359 && time["hour"] <= 0) {
+
+            if (DiffrentTime(JSON.parse(localStorage.getItem("pluginStatusCachce")!)["time"], { hour: 7 })) {
                 tmp["plugins"].forEach((element: PluginLoadedFormat) => {
                     cache.set(element["metadata"]["name"], element["serverStatus"])
                 })
@@ -927,7 +927,7 @@ export class PluginManager implements PluginManagerFormat {
     }
 
     checkStatusServerInPlugins = async (hard?: boolean): Promise<void> => {
-        const initialTime = dateToUnix(new Date().toString())
+        const initialTime = dateToUnix()
 
         getPlayerPluginList().forEach(async (element) => {
             if (element["serverStatus"] && !hard) return
@@ -1076,7 +1076,7 @@ export class PluginManager implements PluginManagerFormat {
 
         localStorage.setItem("AnimuPluginDatabase ", JSON.stringify(tmp))
         setPluginRepo(tmp)
-        saveConfig(updateObject("plugins.lastTimeCheck", dateToUnix(new Date().toString()), config))
+        saveConfig(updateObject("plugins.lastTimeCheck", dateToUnix(), config))
 
         const plugins = [...this.informationPluginList, ...this.playerPluginList]
 

@@ -1020,7 +1020,7 @@ export default class AnilistApi implements informationPluginFormat {
             reapeat: item["repeat"],
             startWatch: startWatch,
             endWatch: endWatch,
-            added: dateToUnix(new Date().toString()),
+            added: dateToUnix(),
             lastUpdate: item["updatedAt"],
             favorite: false,
             progress: item["progress"],
