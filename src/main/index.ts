@@ -24,7 +24,7 @@ import { ParseINI } from './iniParser';
 import { t } from './i18n'
 import { yt_dlpInstance } from './ytdlpHandler'
 import { getThemeList } from './theme'
-import { Server } from './server/main'
+// import { Server } from './server/main'
 import { DefaultUserData } from './user'
 
 // I added this because i have Child process crash: { type: 'GPU', reason: 'crashed', exitCode: 132, serviceName: 'GPU' }
@@ -32,7 +32,7 @@ import { DefaultUserData } from './user'
 app.disableHardwareAcceleration();
 /* ENDIF */
 
-const server = new Server
+// const server = new Server
 export let mainWindow: BrowserWindow | undefined
 export let userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.7778.254 Safari/537.36"
 
@@ -292,7 +292,7 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => {
-  server.instance.close()
+  // server.instance.close()
   if (process.platform !== 'darwin') {
     app.quit()
   }
@@ -430,7 +430,7 @@ ipcMain.handle('initialMetadata', async () => ({
   history: historyData,
   animulist: checkDatabase(),
   theme: getThemeList(checkConfigFolder("themes")),
-  port: server.port,
+  port: 0,
   user: user_data,
   user_lang: await GetUserLangs(),
   node_ver: process.versions.node,
