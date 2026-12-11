@@ -1,7 +1,7 @@
 import { getAnimeSeasonFromDate, request, SheepFinderAnime2000, sleep } from "@renderer/utils/functions";
 import { AnimeData, cardData, episodeList, episodeMetadata, FilterPluginsParams, playerChapterList, playerData, playerPluginFormat, playerSubtitlesFormat, serverStatusData } from "@renderer/utils/types";
 
-const WEBSITE = "https://hianime.at"
+const WEBSITE = "https://hianime.fm"
 const PluginHeader = {
     "User-Agent": navigator.userAgent,
     Accept: "*/*",
