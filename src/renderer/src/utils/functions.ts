@@ -1766,6 +1766,7 @@ export function DiffrentTime(lastTime: string | number | undefined, time: { day?
 
         for (let index = 0; index < obList.length; index++) {
             const element = obList[index];
+            console.log(diffrecs, obList, diffrecs[element[0]], element[1], diffrecs[element[0]] > element[1])
             if (diffrecs[element[0]] > element[1]) return true
         }
 

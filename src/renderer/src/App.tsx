@@ -346,11 +346,15 @@ function initialServices() {
       active: true,
       execute: async () => {
         try {
+          if (!localStorage.getItem("pluginStatusCachce")) {
+            await pluginManager.checkStatusServerInPlugins(true)
+            return
+          }
           
           if (DiffrentTime(JSON.parse(localStorage.getItem("pluginStatusCachce")!)["time"], { hour: 7 }))
-            await pluginManager.checkStatusServerInPlugins(true)
+            await pluginManager.checkStatusServerInPlugins()
 
-        } catch (error) { }
+        } catch (error) { console.error("Service/PluginCheckker", error) }
       },
       name: "services.plugin_name",
       description: "services.plugin_desc",
