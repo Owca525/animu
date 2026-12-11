@@ -715,24 +715,24 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
 
             debug: config.Developer.debugHLS,
 
-            // fragLoadPolicy: {
-            //     default: {
-            //         maxTimeToFirstByteMs: 10000,
-            //         maxLoadTimeMs: 120000,
-            //         timeoutRetry: {
-            //             maxNumRetry: 10,
-            //             retryDelayMs: 500,
-            //             maxRetryDelayMs: 3000,
-            //             backoff: 'exponential'
-            //         },
-            //         errorRetry: {
-            //             maxNumRetry: 10,
-            //             retryDelayMs: 500,
-            //             maxRetryDelayMs: 3000,
-            //             backoff: 'exponential'
-            //         }
-            //     }
-            // },
+            fragLoadPolicy: {
+                default: {
+                    maxTimeToFirstByteMs: 10000,
+                    maxLoadTimeMs: 120000,
+                    timeoutRetry: {
+                        maxNumRetry: 3,
+                        retryDelayMs: 500,
+                        maxRetryDelayMs: 3000,
+                        backoff: "linear"
+                    },
+                    errorRetry: {
+                        maxNumRetry: 3,
+                        retryDelayMs: 500,
+                        maxRetryDelayMs: 3000,
+                        backoff: "linear"
+                    }
+                }
+            },
 
             handleMpegTsVideoIntegrityErrors: 'process',
             forceKeyFrameOnDiscontinuity: true

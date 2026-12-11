@@ -123,16 +123,19 @@ class ExtractorPlayer {
 
     megaplay = async (url: string): Promise<playerData | undefined> => {
         const url_object = new URL(url)
+
+        const serverData = url_object.searchParams.get("s")
+
         const website_response = await request(url, { headers: PluginHeader })
         /* IFDEF DEBUG */
-        console.warn("megaplay/hianime", website_response)
+        console.warn("megaplay/hianime", website_response, url_object)
         /* ENDIF */
         if (!website_response["success"]) return
 
         const match = website_response["text"].match(/data-id="(\d+)"/);
         if (!match) return
 
-        const website_api_response = await request(`${url_object.origin}/stream/getSources?id=${match[1]}&platform=OTHER&s=tcdn`, {
+        const website_api_response = await request(`${url_object.origin}/stream/getSources?id=${match[1]}&platform=OTHER${serverData ? `&s=${serverData}` : ""}`, {
             headers: {
                 ...PluginHeader,
                 "Accept": "application/json, text/javascript, */*; q=0.01",
@@ -153,9 +156,9 @@ class ExtractorPlayer {
 
         function sourceEncPadKeyBytes(e, t) {
             const a = (new TextEncoder).encode(String(e))
-            , r = new Uint8Array(t);
+                , r = new Uint8Array(t);
             return r.set(a.subarray(0, Math.min(t, a.length))),
-            r
+                r
         }
 
         function sourceEncB64UrlDecode(e) {
@@ -163,7 +166,7 @@ class ExtractorPlayer {
             const a = t.length % 4;
             a && (t += "====".slice(a));
             const r = atob(t)
-            , n = new Uint8Array(r.length);
+                , n = new Uint8Array(r.length);
             for (let e = 0; e < r.length; e++)
                 n[e] = r.charCodeAt(e);
             return n
@@ -281,7 +284,7 @@ class ExtractorPlayer {
 
 export default class HIanime implements playerPluginFormat {
     metadata: playerPluginFormat["metadata"] = {
-        version: "1.2",
+        version: "1.3",
         name: "HIanime",
         author: "Owca525",
         supportLang: ["en"],
