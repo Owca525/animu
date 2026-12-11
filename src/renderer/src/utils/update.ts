@@ -23,7 +23,7 @@ export async function checkUpdate(alwaysShow: boolean = false) {
     }
 
     const config = unwrap(getConfig());
-    config.update.lastTime = dateToUnix(new Date().toString());
+    config.update.lastTime = dateToUnix();
     saveConfig(config);
   } catch (error) {
     console.error("Error in checkUpdate", error);

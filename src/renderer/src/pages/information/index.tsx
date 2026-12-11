@@ -2,7 +2,7 @@ import Button from '@renderer/components/buttons';
 import ContainerWrong from './components/containerWrong';
 import Drop from './components/drop';
 import Dropdown from '@renderer/components/dropDown';
-import { AnimeData, animeOpeningsFormat, animulistProps, cardData, episodeMetadata, indentityPlayer, informationTmpProps, playerData } from '@renderer/utils/types';
+import { AnimeData, animeOpeningsFormat, animulistProps, cardData, episodeList, episodeMetadata, indentityPlayer, informationTmpProps, playerData } from '@renderer/utils/types';
 import {
     calculateDays,
     changeTitleAnimu,
@@ -66,15 +66,47 @@ const OpeningPlayer = lazy(() => import('./components/openingPlayer'))
 import RelationCardContainer from './components/relationCardsContainer';
 import EpisodeContainer from './components/episodeBox';
 
-interface informationContentType {
-    type: string;
-    metadata: {
-        anime: AnimeData;
-        playerID: string | undefined;
-        plugin: string | undefined;
-    } | string | AnimeData;
-    error: string;
-}
+type MediaTypes = {
+    music: {
+        input: string;
+        output: playerData[];
+    };
+    trailer: {
+        input: string;
+        output: playerData[];
+    };
+    opening: {
+        input: AnimeData;
+        output: playerData[];
+    };
+    episodes: {
+        input: {
+            anime: AnimeData;
+            playerID: string | undefined;
+            plugin: string | undefined;
+        };
+        output: episodeList;
+    };
+};
+
+type MediaType = keyof MediaTypes;
+
+type InformationContentType = {
+    [K in MediaType]: {
+        type: K;
+        metadata: MediaTypes[K]["input"];
+        error: string;
+    }
+}[MediaType];
+
+type InformationContentTypeReturn = {
+    [K in MediaType]: {
+        type: K;
+        content: MediaTypes[K]["output"];
+        error: string;
+    }
+}[MediaType];
+
 
 function createMiniTitle(anime: AnimeData): string {
     let synonyms = anime["synonyms"]
@@ -234,10 +266,8 @@ function information() {
             type: "episodes",
             metadata: { anime: information["cache"]["anime"], playerID: information["activePlayerID"], plugin: information["activePlugin"] },
             error: "global.notFound"
-        } as informationContentType,
-
-        queryFn: async (queryKey) => {
-            queryKey = queryKey
+        },
+        queryFn: async (queryKey: InformationContentType): Promise<InformationContentTypeReturn | undefined> => {
 
             /* IFDEF DEBUG */
             console.warn("contentResponse", queryKey)
@@ -248,16 +278,15 @@ function information() {
             switch (queryKey["type"]) {
                 case "episodes":
                     content = await FetchEpisodes(queryKey["metadata"] as any)
-                    if (content) updateInfo({ activePlayerID: content["player_id"] })
                     break
                 case "opening":
                     content = await FetchAnimeOpening(queryKey["metadata"] as any)
                     break
                 case "trailer":
-                    if (config["information"]["trailerplayertype"] == "player") {
+                    if (config["information"]["trailerplayertype"] == "player" && queryKey["metadata"]) {
                         content = await ExtractVideo(`https://www.youtube.com/watch?v=${queryKey["metadata"]}` as any)
                     } else {
-                        content = ""
+                        content = []
                     }
                     break
                 case "music":
@@ -269,7 +298,13 @@ function information() {
             console.warn("Information/useResponse", content, queryKey)
             /* ENDIF */
 
-            return { content, type: queryKey["type"], error: queryKey["error"] }
+            return { content: content, type: queryKey["type"], error: queryKey["error"] }
+        },
+        onRequestDone: (data) => {
+            if (!data) return
+
+            const content = data["content"]
+            if (content && content["player_id"]) updateInfo({ activePlayerID: content["player_id"] })
         },
         cacheTime: 7200000,
         disable: true,
@@ -327,7 +362,7 @@ function information() {
 
         const lastTime = information["cache"]["saveData"]["lastAnimeDataUpdate"]
 
-        if (information["cache"].anime.status != "RELEASING" || (!lastTime && calculateDays(lastTime, dateToUnix(new Date().toString())) <= -1) || config.information.alwaysUpdateAnime) {
+        if (information["cache"].anime.status != "RELEASING" || (!lastTime && calculateDays(lastTime, dateToUnix()) <= -1) || config.information.alwaysUpdateAnime) {
             await FetchAnimeForinformation()
 
             const tmpData = information["cache"]
@@ -335,7 +370,7 @@ function information() {
                 ...information["cache"],
                 saveData: {
                     ...information["cache"]["saveData"],
-                    lastAnimeDataUpdate: dateToUnix(new Date().toString())
+                    lastAnimeDataUpdate: dateToUnix()
                 } as indentityPlayer
             }
 
@@ -369,8 +404,6 @@ function information() {
         changeTitleAnimu(detectTitleConfig(information["cache"]["anime"]["title"]))
         checkIsAnimeReleasing()
 
-        // && information["cache"]["anime"]["status"] == "RELEASING"
-        console.log(information["cache"]["anime"], information["cache"]["anime"]["characters"] == undefined || information["cache"]["anime"]["relations"] == undefined)
         if (information["cache"]["anime"]["characters"] == undefined ||
             information["cache"]["anime"]["relations"] == undefined) {
             updateInfo({ isFetchingMoreAnime: true })
@@ -480,7 +513,7 @@ function information() {
                 pluginName: getPlayerPLugin()?.metadata.name,
                 episode: episode,
                 episodes: episodes,
-                lastEpisodesUpdate: dateToUnix(new Date().toString())
+                lastEpisodesUpdate: dateToUnix()
             },
             episodelist: episodes,
             animulist: tmp.animulist,
@@ -691,6 +724,7 @@ function information() {
                             <Show when={information["cache"].anime.type == "ANIME"}>
                                 <Switch>
                                     <Match when={information["cache"].animulist == undefined}>
+                                        {/* TRANSLATE */}
                                         <Button titleButton={"Add To Animulist"} icon="add" ButtonClass="information-bar-icon" onClick={() => showCustomMenu(() => AnimulistMenu({
                                             anime: information["cache"].anime,
                                             animulist: information["cache"].animulist,
@@ -698,12 +732,14 @@ function information() {
                                         }))} />
                                     </Match>
                                     <Match when={information["cache"].animulist}>
+                                        {/* TRANSLATE */}
                                         <Button titleButton={"Edit Anime"} icon="edit" ButtonClass="information-bar-icon" onClick={() => showCustomMenu(() => AnimulistMenu({
                                             anime: information["cache"].anime,
                                             animulist: information["cache"].animulist,
                                             save: (animulist, anime) => { modifySaveAnimuList(animulist, anime, true) }
                                         }
                                         ))} />
+                                        {/* TRANSLATE */}
                                         <Button titleButton={"Remove From Animulist"} icon="delete" ButtonClass="information-bar-icon" onClick={() => {
                                             removeFromAnimulist(information["cache"].anime.id, true);
                                             updateInformation({ ...information["cache"], animulist: undefined })
@@ -713,7 +749,7 @@ function information() {
                                 <Show when={information["cache"].anime.nextAiringEpisode && information["cache"].anime.type == "ANIME"}>
                                     {/* TODO: ADD THIS TO SEPERATE FUNCTIONS */}
                                     <Switch>
-
+                                        {/* TRANSLATE */}
                                         <Match when={!information["isInWaitingPlaylist"]}>
                                             <Button titleButton={"Add To Waiting Playlist"} icon="playlist_add" ButtonClass="information-bar-icon" onClick={async (): Promise<any> => {
                                                 const tmp = information["cache"]
@@ -730,11 +766,11 @@ function information() {
                                                             episode: "1",
                                                             type: "sub",
                                                             isStarted: true,
-                                                            lastAnimeDataUpdate: dateToUnix(new Date().toString()),
+                                                            lastAnimeDataUpdate: dateToUnix(),
                                                         } : tmp.saveData
                                                     },
-                                                    added: dateToUnix(new Date().toString()),
-                                                    lastupdate: dateToUnix(new Date().toString())
+                                                    added: dateToUnix(),
+                                                    lastupdate: dateToUnix()
                                                 })
                                                 if (!resp) return toast("Failed Add Anime to Waiting Playlist", { type: "error" })
                                                 else {
@@ -743,7 +779,7 @@ function information() {
                                                 }
                                             }} />
                                         </Match>
-
+                                        {/* TRANSLATE */}
                                         <Match when={information["isInWaitingPlaylist"]}>
                                             <Button titleButton={"Remove From Waiting Playlist"} icon="playlist_remove" ButtonClass="information-bar-icon" onClick={async (): Promise<any> => {
                                                 const tmp = information["cache"]
@@ -929,7 +965,7 @@ function information() {
                                         </div>
                                     </Match>
 
-                                    <Match when={!contentResponse.error() && !contentResponse.loading() && contentResponse.data() && (contentResponse.data()!["content"] == undefined || contentResponse.data()!["content"].length <= 0)}>
+                                    <Match when={!contentResponse.error() && !contentResponse.loading() && contentResponse.data() && (contentResponse.data()!["content"] == undefined || (contentResponse.data()!["content"] as any).length <= 0)}>
                                         <div class="information-loading-container">
                                             <span class="information-error material-symbols-outlined">search_off</span>
                                             {t(contentResponse.data() ? contentResponse.data()!["error"] : "global.notFound")}
@@ -964,12 +1000,12 @@ function information() {
                                         <Player
                                             type='embed'
                                             playerTitle=""
-                                            metadata={contentResponse.data()!["content"]}
+                                            metadata={contentResponse.data()!["content"] as any}
                                         />
                                     </Match>
 
                                     <Match when={contentResponse.data() && contentResponse.data()!["type"] == "episodes"}>
-                                        <For each={contentResponse.data()!["content"].episodesData} fallback={<div class="information-loading-container"><span class="information-error material-symbols-outlined">error</span>{t("information.errors")}</div>}>
+                                        <For each={contentResponse.data()!["content"]["episodesData"]} fallback={<div class="information-loading-container"><span class="information-error material-symbols-outlined">error</span>{t("information.errors")}</div>}>
                                             {(episode) => {
                                                 if (episode.episodes.length <= 0) return <></>
                                                 return <Drop

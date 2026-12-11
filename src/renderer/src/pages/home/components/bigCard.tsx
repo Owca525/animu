@@ -55,8 +55,8 @@ const BigCard: Component<bigCardProps> = ({ data, ref }) => {
                     type: response.episodesData[0].type,
                     pluginName: plugin.metadata.name,
                     episode: response.episodesData[0].episodes[0].ep,
-                    lastAnimeDataUpdate: dateToUnix(new Date().toString()),
-                    lastEpisodesUpdate: dateToUnix(new Date().toString()),
+                    lastAnimeDataUpdate: dateToUnix(),
+                    lastEpisodesUpdate: dateToUnix(),
                     episodes: episodes ? episodes["episodesData"][0]["episodes"] : []
                 },
                 episodelist: response.episodesData[0].episodes,

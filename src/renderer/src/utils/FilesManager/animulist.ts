@@ -227,12 +227,12 @@ export function convertHistoryToAnimuList() {
                 reapeat: 0,
                 startWatch: 0,
                 endWatch: 0,
-                added: dateToUnix(new Date().toString()),
-                lastUpdate: dateToUnix(new Date().toString())
+                added: dateToUnix(),
+                lastUpdate: dateToUnix()
             }
 
             if (element.AnimeData.episodes && parseInt(element.saveData.episode) < element.AnimeData.episodes)
-                status = { ...status, status: "CURRENT", startWatch: dateToUnix(new Date().toString()) }
+                status = { ...status, status: "CURRENT", startWatch: dateToUnix() }
 
             addToAnimuList(status, {
                 ...element.AnimeData,

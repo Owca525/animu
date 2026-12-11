@@ -29,7 +29,7 @@ ipcMain.handle("playlist:update", async (_, playlist: string, data: playlistForm
         if (!fs.existsSync(playlistPath)) return false
         const tmpPlaylist: playlistFormatData[] = JSON.parse(fs.readFileSync(playlistPath, "utf-8"))
 
-        data = { ...data, lastupdate: dateToUnix(new Date().toString()) }
+        data = { ...data, lastupdate: dateToUnix() }
 
         fs.writeFileSync(playlistPath, JSON.stringify([...tmpPlaylist.map((v) => v.anime.AnimeData.id == data.anime.AnimeData.id ? data : v)]), "utf-8")
         return true

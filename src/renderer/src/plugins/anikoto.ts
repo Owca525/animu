@@ -137,16 +137,19 @@ class ExtractorPlayer {
 
     megaplay = async (url: string): Promise<playerData | undefined> => {
         const url_object = new URL(url)
+
+        const serverData = url_object.searchParams.get("s")
+
         const website_response = await request(url, { headers: PluginHeader })
         /* IFDEF DEBUG */
-        console.warn("megaplay/anikoto", website_response)
+        console.warn("megaplay/anikoto", website_response, url_object)
         /* ENDIF */
         if (!website_response["success"]) return
 
         const match = website_response["text"].match(/data-id="(\d+)"/);
         if (!match) return
 
-        const website_api_response = await request(`${url_object.origin}/stream/getSources?id=${match[1]}&platform=OTHER&s=tcdn`, {
+        const website_api_response = await request(`${url_object.origin}/stream/getSources?id=${match[1]}&platform=OTHER${serverData ? `&s=${serverData}` : ""}`, {
             headers: {
                 ...PluginHeader,
                 "Accept": "application/json, text/javascript, */*; q=0.01",
@@ -295,7 +298,7 @@ class ExtractorPlayer {
 
 export default class Anikoto implements playerPluginFormat {
     metadata: playerPluginFormat["metadata"] = {
-        version: "1.3",
+        version: "1.4",
         name: "Anikoto",
         author: "Owca525",
         supportLang: ["en"],

@@ -750,8 +750,8 @@ export function SheepFinderAnime2000(animeList: AnimeData[], anime: AnimeData): 
     }
 }
 
-export function dateToUnix(dateStr: string): number {
-    const date = new Date(dateStr);
+export function dateToUnix(dateStr?: string): number {
+    const date = new Date(dateStr ?? new Date().toString());
     return Math.floor(date.getTime() / 1000);
 }
 
@@ -981,9 +981,7 @@ export async function FetchWeekCalendary() {
         if (callendaryCache) {
             callendaryCache = JSON.parse(callendaryCache)
 
-            const diffrent = checkTimeDriffrentUnix(new Date().toString(), callendaryCache["unix"])
-
-            if (diffrent["hour"] < 12) {
+            if (DiffrentTime(callendaryCache["unix"], { hour: 12 })) {
                 SetCalendaryCache(callendaryCache["cache"])
                 SetFetchingCalendary(false)
 
@@ -997,7 +995,7 @@ export async function FetchWeekCalendary() {
         const content = await getInformationPlugin().schedule(week.startWeekUnix, week.endWeekUnix)
 
         localStorage.setItem("animu_callendar_cache", JSON.stringify({
-            unix: dateToUnix(new Date().toString()),
+            unix: dateToUnix(),
             cache: content
         }))
 
@@ -1092,7 +1090,7 @@ async function Send_Episode_Notification(item: playlistFormatData) {
 
 export async function checkAnimeTodayReleaseEpisode() {
 
-    const current_unix_date = dateToUnix(new Date().toString())
+    const current_unix_date = dateToUnix()
 
     const waitingPlaylist = await readPlaylist("global.waitingplaylist")
 
@@ -1214,8 +1212,8 @@ export async function CreateSHA256(text: string) {
 };
 
 export function checkTimeDriffrentUnix(start: number | string | undefined, end: number | string | undefined): { day: number, hour: number; min: number; sec: number; } {
-    if (typeof start == "undefined") start = dateToUnix(new Date().toString())
-    if (typeof end == "undefined") end = dateToUnix(new Date().toString())
+    if (typeof start == "undefined") start = dateToUnix()
+    if (typeof end == "undefined") end = dateToUnix()
 
     if (typeof start == "string") start = dateToUnix(start)
     if (typeof end == "string") end = dateToUnix(end)
@@ -1759,3 +1757,23 @@ window["GetAnime"] = (id, name) => {
     console.timeEnd("GetAnime")
     return tmp
 };
+
+export function DiffrentTime(lastTime: string | number | undefined, time: { day?: number; hour?: number; min?: number; sec?: number; }): boolean {
+    console.trace()
+    if (!lastTime || !time) return false
+    try {
+        const diffrecs = checkTimeDriffrentUnix(undefined, lastTime)
+        const obList = Object.entries(time)
+
+        for (let index = 0; index < obList.length; index++) {
+            const element = obList[index];
+            console.log(diffrecs, obList, diffrecs[element[0]], element[1], diffrecs[element[0]] > element[1])
+            if (diffrecs[element[0]] > element[1]) return true
+        }
+
+        return false
+    } catch (error) {
+        console.error("Functions/DiffrentTime", error)
+        return false
+    }
+}

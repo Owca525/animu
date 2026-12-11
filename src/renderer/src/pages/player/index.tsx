@@ -123,7 +123,7 @@ const player = () => {
                     ...anime_data.animulist,
                     status: "CURRENT",
                     progress: convertEpisode(episode.current),
-                    lastUpdate: dateToUnix(new Date().toString())
+                    lastUpdate: dateToUnix()
                 }
             })
         }
@@ -183,10 +183,10 @@ const player = () => {
                 status: "CURRENT",
                 score: 0,
                 reapeat: 0,
-                startWatch: dateToUnix(new Date().toString()),
+                startWatch: dateToUnix(),
                 endWatch: 0,
-                added: dateToUnix(new Date().toString()),
-                lastUpdate: dateToUnix(new Date().toString()),
+                added: dateToUnix(),
+                lastUpdate: dateToUnix(),
                 progress: convertEpisode(episode.current)
             }, {
                 ...anime_data.anime,
@@ -203,7 +203,7 @@ const player = () => {
                     ...anime_data.animulist,
                     status: "CURRENT",
                     progress: convertEpisode(episode.current),
-                    lastUpdate: dateToUnix(new Date().toString())
+                    lastUpdate: dateToUnix()
                 }
             })
         }

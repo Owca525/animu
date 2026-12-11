@@ -4,6 +4,7 @@ import { GenerateSha256 } from "../functions";
 type UseResponseOptions<T, TData> = {
     queryKey: T;
     queryFn: (Key: T) => Promise<TData>;
+    onRequestDone?: (data: TData) => Promise<void> | void
     cacheTime?: number
     removeOnClenup?: boolean
     disable?: boolean
@@ -47,6 +48,11 @@ export function useResponse<T, TData>(options: UseResponseOptions<T, TData>) {
             if (!forceRefetch() && cache.has(sha256)) {
                 setLoading(false)
                 setError(false)
+
+                try {
+                    if (options.onRequestDone) options.onRequestDone(cache.get(sha256))
+                } catch (error) {console.error(error)}
+                
                 return setData(cache.get(sha256))
             }
             setForceRefetch(false)
@@ -59,6 +65,11 @@ export function useResponse<T, TData>(options: UseResponseOptions<T, TData>) {
             setData(data as any)
             setLoading(false)
             setError(false)
+
+            try {
+                if (options.onRequestDone) options.onRequestDone(data)
+            } catch (error) {console.error(error)}
+
         } catch (error) {
             console.error("useResponse Error", error)
 
@@ -66,6 +77,10 @@ export function useResponse<T, TData>(options: UseResponseOptions<T, TData>) {
             setError(true)
             setLoading(false)
             setData(undefined)
+            
+            try {
+                if (options.onRequestDone) options.onRequestDone(undefined as any)
+            } catch (error) {console.error(error)}
         }
     }
 

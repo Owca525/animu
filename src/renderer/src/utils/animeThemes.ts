@@ -1,4 +1,4 @@
-import { checkTimeDriffrentUnix, dateToUnix, request } from "./functions"
+import { dateToUnix, DiffrentTime, request } from "./functions"
 import { animeOpeningsFormat } from "./types"
 
 const QUERY_API = "https://graphql.animethemes.moe/"
@@ -92,7 +92,7 @@ export async function requestAnimeMedia(anilistID: number): Promise<animeOpening
   const cache = GetCache(anilistID)
 
   try {
-    if (cache && checkTimeDriffrentUnix(undefined, cache["time"])["day"] < 31) return cache["data"]
+    if (cache && DiffrentTime(cache["time"], { day: 31 })) return cache["data"]
   } catch (error) {
     console.error("AnimeThemes/requestAnimeMedia", error)
   }
