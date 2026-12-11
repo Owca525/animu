@@ -441,7 +441,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
             errorMessage: "Failed Fetch Resolutions"
         })
 
-        if (PlayerCleanup || (GetAnimuPage() != "player" && type == "player")) return
+        if (PlayerCleanup) return
 
         if (extracted) {
             meta = extracted
@@ -865,6 +865,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                 })
 
                 tmpHls.currentLevel = tmpHls.levels.length - 1;
+                tmpHls.subtitleTrack = -1;
             }
 
             data.levels.forEach(level => {

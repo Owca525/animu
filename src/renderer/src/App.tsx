@@ -166,13 +166,6 @@ function App() {
       setNewHistory(metadata["history"])
       /* ENDIF */
 
-      try {
-
-        if (DiffrentTime(JSON.parse(localStorage.getItem("pluginStatusCachce")!)["time"], { hour: 1 })) 
-          localStorage.removeItem("pluginStatusCachce")
-
-      } catch (error) { }
-
       await pluginManager.initialPlugins()
       await pluginManager.changeInformationPlugin("Anilist")
 
@@ -351,8 +344,9 @@ function initialServices() {
             return
           }
           
-          if (DiffrentTime(JSON.parse(localStorage.getItem("pluginStatusCachce")!)["time"], { hour: 7 }))
-            await pluginManager.checkStatusServerInPlugins()
+          if (DiffrentTime(JSON.parse(localStorage.getItem("pluginStatusCachce")!)["time"], { hour: 3 })) {
+            await pluginManager.checkStatusServerInPlugins(true)
+          }
 
         } catch (error) { console.error("Service/PluginCheckker", error) }
       },

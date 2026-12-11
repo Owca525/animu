@@ -1,7 +1,7 @@
 import { FilterPluginsParams, informationPluginFormat, playerPluginInstanceFormat, AnimeData, cardData, episodeList, episodeMetadata, playerData, PluginManagerFormat, informationPluginInstanceFormat, playerPluginFormat, PluginMetadataFormat, PluginLoadedFormat, WorkerWrapperInstance, containerData, pluginRepoExpanded, SearchResponse, serverStatusData, PluginConfigFormat, UserData, animulistProps } from "./types";
 import { getPlayerPluginList, setInformationPlugin, setPlayerPlugin, setPluginRepo } from "./stores/plugins";
 import { getConfig } from "./stores/config";
-import { CreateSHA256, dateToUnix, detectIndex, DiffrentTime, getPluginsList, request, requestCloudflare, updateObject } from "./functions";
+import { CreateSHA256, dateToUnix, detectIndex, getPluginsList, request, requestCloudflare, updateObject } from "./functions";
 import semver from "semver";
 import pluginFunctions from "./pluginFunctions.js?raw"
 import { defaultConfigWeb, saveConfig } from "./FilesManager/config";
@@ -619,7 +619,7 @@ export class playerPluginInstance implements playerPluginInstanceFormat {
             return await this.instance.wrapperFunction("extractEpisodeList", { animeData, anime_id }) as any
         } catch (error) {
             console.error("PluginManager/extractEpisodeList", error, this.metadata)
-            return 
+            return
         }
     }
     extractOnlyEpisodesList = async (type: string, anime_id: string): Promise<episodeMetadata[]> => {
@@ -866,11 +866,9 @@ export class PluginManager implements PluginManagerFormat {
         try {
             const tmp = JSON.parse(localStorage.getItem("pluginStatusCachce") as any)
 
-            if (DiffrentTime(JSON.parse(localStorage.getItem("pluginStatusCachce")!)["time"], { hour: 7 })) {
-                tmp["plugins"].forEach((element: PluginLoadedFormat) => {
-                    cache.set(element["metadata"]["name"], element["serverStatus"])
-                })
-            }
+            tmp["plugins"].forEach((element: PluginLoadedFormat) => {
+                cache.set(element["metadata"]["name"], element["serverStatus"])
+            })
         } catch (error) { }
 
         const blobDummy = new Blob([pluginFunctions], { type: "text/javascript" });

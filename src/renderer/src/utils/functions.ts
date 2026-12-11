@@ -1759,6 +1759,7 @@ window["GetAnime"] = (id, name) => {
 };
 
 export function DiffrentTime(lastTime: string | number | undefined, time: { day?: number; hour?: number; min?: number; sec?: number; }): boolean {
+    console.trace()
     if (!lastTime || !time) return false
     try {
         const diffrecs = checkTimeDriffrentUnix(undefined, lastTime)
