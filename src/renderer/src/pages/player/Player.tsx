@@ -1700,7 +1700,9 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         if (resp) HandleUIScreenshot(url, `${config.Player.screenShot.path}/screenshot${formatedDate}.png`)
         else toast(t("player.toastscreenshot.failed"), { type: "error" });
         /* ENDIF */
-        URL.revokeObjectURL(url)
+        setTimeout(() => {
+            URL.revokeObjectURL(url)
+        }, 10000)
     };
 
     function startChapterSkipTime(ch: { type: string, time: number }) {
