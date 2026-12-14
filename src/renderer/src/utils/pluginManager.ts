@@ -49,7 +49,7 @@ const originalDebug = console.debug;
 
 const originalFetch = this.fetch.bind(this);
 
-const customFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+const customFetch = async (input, init) => {
 
   try {
     if (init && init["headers"]) {
