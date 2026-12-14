@@ -466,7 +466,7 @@ export async function request(url: string, options: RequestInit = {}): Promise<{
 
         try {
             jsontext = await response.json()
-        } catch (error) {}
+        } catch (error) { }
 
         return {
             text: text,
@@ -1608,20 +1608,28 @@ export function getStatusStore(tmp: pluginRepoExpandedSettings): string {
 export function getDatabaseOfRepo(): pluginRepoExpandedSettings[] {
     const repo = getPluginRepo()
     const plugins = getAllPluginList()
-    const infoPlugin = getInformationPlugin()
 
     return repo.map((item) => {
-        if (item.type == "information") {
-            return { ...item, update: semver.gt(semver.coerce(item.ver) as any, semver.coerce(infoPlugin.metadata.version) as any), installed: true }
-        }
+        try {
+            if (item.type == "information") {
+                return { ...item, update: semver.gt(item.ver, item.ver), installed: true }
+            }
 
-        const finded = plugins.find((value) => value.metadata.name == item.name)
-        if (!finded) return { ...item, installed: false, update: false }
+            const finded = plugins.find((value) => value.metadata.name == item.name)
+            if (!finded) return { ...item, installed: false, update: false }
 
-        return {
-            ...item,
-            installed: true,
-            update: semver.gt(semver.coerce(item.ver) as any, semver.coerce(finded.metadata.version) as any)
+            return {
+                ...item,
+                installed: true,
+                update: semver.gt(item.ver, finded.metadata.version)
+            }
+        } catch (error) {
+            console.error("functions/getDatabaseOfRepo", error)
+            return {
+                ...item,
+                installed: true,
+                update: false
+            }
         }
     })
 }
@@ -1688,7 +1696,7 @@ export function ConvertToNewFormat() {
         if (hFinded) continue
         finnall.push({
             ...element,
-           AnimeData: {
+            AnimeData: {
                 ...element["AnimeData"],
                 id: { "anilist": element["AnimeData"]["id"] } as any
             },
@@ -1705,7 +1713,7 @@ export function GetAnime(id: string, name?: string): cardData | undefined {
         const database: cardData[] = JSON.parse(localStorage.getItem("animu_database")!)
 
         if (name) return database.find(e => e["AnimeData"]["id"][name] == id)
-        
+
         return database.find(e => Object.values(e["AnimeData"]["id"]).find(v => v == id))
     } catch (error) {
         console.error("GetAnime", error)
@@ -1716,8 +1724,8 @@ export function GetAnime(id: string, name?: string): cardData | undefined {
 export function GetHistory(): { history: cardData[], continue: cardData[] } | undefined {
     try {
         const database: cardData[] = JSON.parse(localStorage.getItem("animu_database")!).filter(v => v["saveData"])
-        
-        return { 
+
+        return {
             history: database.map((value) => ({ ...value, saveData: { ...value.saveData, last_Time: 0, isStarted: false } } as cardData)),
             continue: database.filter(e => e.saveData!.last_Time != 0 || e.saveData!.isStarted)
         }
