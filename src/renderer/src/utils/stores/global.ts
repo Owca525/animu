@@ -13,7 +13,6 @@ export const [globalState, setGlobalState] = createStore<globalDataFormat>({
     animuList: new Map(),
     socket: undefined,
     service: [],
-    anilist_user_data: undefined,
     isAnimuFocus: true,
     notifications: [],
     calendaryCache: [],
@@ -163,13 +162,10 @@ class PlayerCacheInstance {
     }
 }
 
-// TODO: Remove This From window
-if (!window["PlayerCache"]) {
-    window["PlayerCache"] = new PlayerCacheInstance()
-}
-if (!window["informationCache"]) {
-    window["informationCache"] = new InformationCacheInstance()
-}
+export const informationCache: InformationCacheInstance = new InformationCacheInstance()
+export const PlayerCache: PlayerCacheInstance = new PlayerCacheInstance()
 
-export const informationCache: InformationCacheInstance = window["informationCache"]
-export const PlayerCache: PlayerCacheInstance = window["PlayerCache"]
+/* IFDEF DEBUG */
+window["informationCache"] = informationCache;
+window["PlayerCache"] = PlayerCache;
+/* ENDIF */
