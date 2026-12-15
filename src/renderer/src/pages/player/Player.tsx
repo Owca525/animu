@@ -330,7 +330,17 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         let defaultHost = metadata.find((v) => v["defaultHost"] == true)
         if (!defaultHost) defaultHost = metadata[0];
 
-        // TODO: Add check if metadata is empty
+        if (!defaultHost) {
+            console.error("WHAT THE HELL HAPPEN IS MISSING ", defaultHost, metadata)
+
+            // TRANSLATE
+            toast("Failed Set Metadata in player", { type: "error" })
+            
+            updatePlayer({ FatalError: true })
+
+            if (onExitPlayer) onExitPlayer()
+            return
+        }
 
         /* IFDEF DEBUG */
         (window as any).playerVideoRef = videoRef;
