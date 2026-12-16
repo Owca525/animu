@@ -263,7 +263,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         chapterTime: undefined as string | undefined,
 
         title: playerTitle,
-        
+
         activeSubtitles: false
     })
 
@@ -321,6 +321,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
     }
 
     onMount(async () => {
+        window.addEventListener("beforeunload", UpdateHistory)
         SheePlayer.currentTime = player.currentTime;
 
         if (!anime) updateUI({
@@ -335,10 +336,10 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
 
             // TRANSLATE
             toast("Failed Set Metadata in player", { type: "error" })
-            
+
             updatePlayer({ FatalError: true })
 
-            if (onExitPlayer) onExitPlayer()
+            ExitPlayer()
             return
         }
 
@@ -387,6 +388,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
     })
 
     onCleanup(() => {
+        window.removeEventListener("beforeunload", UpdateHistory)
         PlayerCleanup = true
 
         ExtractorManager.clear()
@@ -568,6 +570,57 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         if (!finded) return setNewSubtitles(player.playerData["subtitles"][0])
 
         setNewSubtitles(finded)
+    }
+
+    function ExitPlayer() {
+        if (!onExitPlayer) return
+        UpdateHistory()
+        onExitPlayer()
+    }
+
+    function UpdateHistory() {
+        if (!anime) return
+
+        if (player.currentTime > parseInt(config.History.continue.MinimalTimeSave.toString())) {
+
+            let futureHistory = {
+                AnimeData: {
+                    ...anime.AnimeData,
+                    nextAiringEpisode: undefined,
+                    recommendations: undefined
+                },
+                saveData: {
+                    ...anime.saveData,
+                    pluginName: anime.saveData.pluginName,
+                    last_Time: player.currentTime,
+                    episode: ep_metadata.current["ep"],
+                    type: ep_metadata.type,
+                    duration: player.durration,
+                    isStarted: false,
+                }
+            }
+
+            if (player.currentTime <= player.durration - player.nextTimerStart) {
+                SaveHistory(futureHistory)
+            } else {
+                SaveHistory({
+                    ...futureHistory,
+                    saveData: {
+                        ...futureHistory["saveData"],
+                        last_Time: 0
+                    }
+                })
+            }
+
+            if (informationCache.anime["anime"]["id"] == futureHistory["AnimeData"]["id"]) {
+                informationCache.update({
+                    ...informationCache["anime"],
+                    anime: futureHistory["AnimeData"],
+                    saveData: futureHistory["saveData"]
+                })
+            }
+
+        }
     }
 
     function createNewAudioPlayer() {
@@ -917,7 +970,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                     lastRecovery = now;
                     tmpHls.recoverMediaError();
                 }
-            } 
+            }
 
             // if (data.details == "bufferStalledError") tmpHls.startLoad(SheePlayer.currentTime)
 
@@ -1104,7 +1157,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
             durration: event.currentTarget.duration
         })
 
-        saveContinueProgress(event)
+        saveContinueProgress()
         checkUpNext(event)
         HandleBuffer(event)
         CalculateChapter()
@@ -1235,7 +1288,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         }
     };
 
-    function saveContinueProgress(event: Event & { currentTarget: HTMLVideoElement; target: Element; }) {
+    function saveContinueProgress() {
         // Checking to save history
         if (PlayerCleanup) return
         if (!config) return
@@ -1267,44 +1320,8 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
 
         }
 
-        if (currentTime <= parseInt(config.History.continue.MinimalTimeSave.toString())) return
-
-        let futureHistory = {
-            AnimeData: {
-                ...anime.AnimeData,
-                nextAiringEpisode: undefined,
-                recommendations: undefined
-            },
-            saveData: {
-                ...anime.saveData,
-                pluginName: anime.saveData.pluginName,
-                last_Time: event.currentTarget.currentTime,
-                episode: ep_metadata.current["ep"],
-                type: ep_metadata.type,
-                duration: duration,
-                isStarted: false,
-            }
-        }
-
-        if (currentTime <= duration - player.nextTimerStart) {
-            SaveHistory(futureHistory)
-        } else {
-            SaveHistory({
-                ...futureHistory,
-                saveData: {
-                    ...futureHistory["saveData"],
-                    last_Time: 0
-                }
-            })
-        }
-
-        if (informationCache.anime["anime"]["id"] != futureHistory["AnimeData"]["id"]) return
-
-        informationCache.update({
-            ...informationCache["anime"],
-            anime: futureHistory["AnimeData"],
-            saveData: futureHistory["saveData"]
-        })
+        // TODO: add config for this
+        if (parseInt((currentTime / 60).toFixed(0)) % 4 === 0) UpdateHistory()
     }
 
     async function enterFullscreen() {
@@ -1359,7 +1376,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         if (sub.label == "Off" && sub.format == "", sub.lang == "", sub.url == "")
             return updatePlayer({ currentSubtitle: { url: "", format: "", lang: "", label: "Off" } })
 
-        const hashUrl = await CreateSHA256(sub.url) 
+        const hashUrl = await CreateSHA256(sub.url)
 
         if (SubtitlesCache.has(hashUrl)) {
             RunSubtitlesOctopus(SubtitlesCache.get(hashUrl)!)
@@ -1515,7 +1532,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                 enterFullscreen()
                 break
             case convertKeybinds(config.Player.keybinds.ExitPlayer.toLowerCase()).toLowerCase():
-                if (onExitPlayer) onExitPlayer()
+                ExitPlayer()
                 break
             case convertKeybinds(config.Player.keybinds.FrameSkipForward.toLowerCase()).toLowerCase():
                 setTimeVideo((time_now += 0.0416))
@@ -1910,7 +1927,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                 <div class={ui.isVisible ? 'video-top' : 'video-top player-hidden'}>
                     <div class="video-top-top">
                         <Show when={type == "player"}>
-                            <Button icon='arrow_back' ButtonClass='player-buttons' iconClassName="player-button-icons" onClick={onExitPlayer} />
+                            <Button icon='arrow_back' ButtonClass='player-buttons' iconClassName="player-button-icons" onClick={ExitPlayer} />
                         </Show>
                         <Show when={ui.title}>
                             <div class="player-title ">{ui.title}</div>

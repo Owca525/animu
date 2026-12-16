@@ -173,10 +173,11 @@ async function createWindow() {
   })
 
   mainWindow.on('close', (e) => {
-    if (config.General.Window.trayIconClose) return process.exit(0)
+    if (config.General.Window.trayIconClose) return
     if (!mainWindow) return
     e.preventDefault()
     mainWindow.hide()
+
     if (!existsSync(path.join(animuUserData, "traynotification"))) {
       const notification = new Notification({
         title: 'Animu',
