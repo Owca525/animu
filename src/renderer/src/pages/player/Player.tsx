@@ -321,7 +321,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
     }
 
     onMount(async () => {
-        window.addEventListener("beforeunload", UpdateHistory)
+        window.addEventListener("beforeunload", saveContinueProgress)
         SheePlayer.currentTime = player.currentTime;
 
         if (!anime) updateUI({
@@ -339,7 +339,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
 
             updatePlayer({ FatalError: true })
 
-            ExitPlayer()
+            if (onExitPlayer) onExitPlayer()
             return
         }
 
@@ -388,7 +388,8 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
     })
 
     onCleanup(() => {
-        window.removeEventListener("beforeunload", UpdateHistory)
+        saveContinueProgress()
+        window.removeEventListener("beforeunload", saveContinueProgress)
         PlayerCleanup = true
 
         ExtractorManager.clear()
@@ -570,57 +571,6 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         if (!finded) return setNewSubtitles(player.playerData["subtitles"][0])
 
         setNewSubtitles(finded)
-    }
-
-    function ExitPlayer() {
-        if (!onExitPlayer) return
-        UpdateHistory()
-        onExitPlayer()
-    }
-
-    function UpdateHistory() {
-        if (!anime) return
-
-        if (player.currentTime > parseInt(config.History.continue.MinimalTimeSave.toString())) {
-
-            let futureHistory = {
-                AnimeData: {
-                    ...anime.AnimeData,
-                    nextAiringEpisode: undefined,
-                    recommendations: undefined
-                },
-                saveData: {
-                    ...anime.saveData,
-                    pluginName: anime.saveData.pluginName,
-                    last_Time: player.currentTime,
-                    episode: ep_metadata.current["ep"],
-                    type: ep_metadata.type,
-                    duration: player.durration,
-                    isStarted: false,
-                }
-            }
-
-            if (player.currentTime <= player.durration - player.nextTimerStart) {
-                SaveHistory(futureHistory)
-            } else {
-                SaveHistory({
-                    ...futureHistory,
-                    saveData: {
-                        ...futureHistory["saveData"],
-                        last_Time: 0
-                    }
-                })
-            }
-
-            if (informationCache.anime["anime"]["id"] == futureHistory["AnimeData"]["id"]) {
-                informationCache.update({
-                    ...informationCache["anime"],
-                    anime: futureHistory["AnimeData"],
-                    saveData: futureHistory["saveData"]
-                })
-            }
-
-        }
     }
 
     function createNewAudioPlayer() {
@@ -1157,7 +1107,6 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
             durration: event.currentTarget.duration
         })
 
-        saveContinueProgress()
         checkUpNext(event)
         HandleBuffer(event)
         CalculateChapter()
@@ -1320,8 +1269,46 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
 
         }
 
-        // TODO: add config for this
-        if (parseInt((currentTime / 60).toFixed(0)) % 4 === 0) UpdateHistory()
+        if (player.currentTime > parseInt(config.History.continue.MinimalTimeSave.toString())) {
+
+            let futureHistory = {
+                AnimeData: {
+                    ...anime.AnimeData,
+                    nextAiringEpisode: undefined,
+                    recommendations: undefined
+                },
+                saveData: {
+                    ...anime.saveData,
+                    pluginName: anime.saveData.pluginName,
+                    last_Time: player.currentTime,
+                    episode: ep_metadata.current["ep"],
+                    type: ep_metadata.type,
+                    duration: player.durration,
+                    isStarted: false,
+                }
+            }
+
+            if (player.currentTime <= player.durration - player.nextTimerStart) {
+                SaveHistory(futureHistory)
+            } else {
+                SaveHistory({
+                    ...futureHistory,
+                    saveData: {
+                        ...futureHistory["saveData"],
+                        last_Time: 0
+                    }
+                })
+            }
+
+            if (informationCache.anime["anime"]["id"] == futureHistory["AnimeData"]["id"]) {
+                informationCache.update({
+                    ...informationCache["anime"],
+                    anime: futureHistory["AnimeData"],
+                    saveData: futureHistory["saveData"]
+                })
+            }
+
+        }
     }
 
     async function enterFullscreen() {
@@ -1532,7 +1519,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                 enterFullscreen()
                 break
             case convertKeybinds(config.Player.keybinds.ExitPlayer.toLowerCase()).toLowerCase():
-                ExitPlayer()
+                if (onExitPlayer) onExitPlayer()
                 break
             case convertKeybinds(config.Player.keybinds.FrameSkipForward.toLowerCase()).toLowerCase():
                 setTimeVideo((time_now += 0.0416))
@@ -1927,7 +1914,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                 <div class={ui.isVisible ? 'video-top' : 'video-top player-hidden'}>
                     <div class="video-top-top">
                         <Show when={type == "player"}>
-                            <Button icon='arrow_back' ButtonClass='player-buttons' iconClassName="player-button-icons" onClick={ExitPlayer} />
+                            <Button icon='arrow_back' ButtonClass='player-buttons' iconClassName="player-button-icons" onClick={onExitPlayer} />
                         </Show>
                         <Show when={ui.title}>
                             <div class="player-title ">{ui.title}</div>
