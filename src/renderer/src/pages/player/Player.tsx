@@ -1379,6 +1379,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                 header: player.currentResolution["reqHeader"] ? player.currentResolution["reqHeader"] : window["animuHeader"],
                 startMessage: "player.fetch_subs",
                 successMessage: "player.fetch_subs_success",
+                downloadMessage: "player.fetching_subs",
                 failedMessage: "player.failed_fetch_subs",
                 type: "string"
             }) as string
