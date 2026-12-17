@@ -13,7 +13,7 @@ import { createSignal, lazy, Match, onCleanup, onMount, Suspense, Switch } from 
 import { useResponse } from "@renderer/utils/hooks/useResponse";
 import { useI18n } from "@renderer/utils/i18n";
 import { addToAnimuList, updateDataInAnimulist } from "@renderer/utils/FilesManager/animulist";
-import { animulistData, getAnimuHistory, getSocket, getSocketRoom, informationCache, PlayerCache, setIncognitoMode } from "@renderer/utils/stores/global";
+import { getSocket, getSocketRoom, informationCache, PlayerCache, setIncognitoMode } from "@renderer/utils/stores/global";
 import { createStore } from "solid-js/store";
 import { SheepShortcut } from "@renderer/utils/hooks/useKeyPress";
 import pluginManager from "@renderer/utils/pluginManager";
@@ -150,11 +150,13 @@ const player = () => {
         }
     }
 
-    SheepShortcut(["Escape"], async () => {
-        await leave()
+    SheepShortcut(["Escape"], () => {
+        leave()
     });
 
     onMount(() => {
+        window.addEventListener("beforeunload", SaveTempData)
+
         /* IFDEF DEBUG */
         window["player_response"] = response;
         /* ENDIF */
@@ -236,6 +238,7 @@ const player = () => {
     })
 
     onCleanup(() => {
+        window.removeEventListener("beforeunload", SaveTempData)
         if (getSocket()) {
             const socket = getSocket()
             socket?.off("player:nextepisode")
@@ -266,7 +269,22 @@ const player = () => {
         return loadingAnimation(leave, { data: anime_data?.anime as any, ep: episode.current }, episode)
     }
 
+    function SaveTempData() {
+        if (PlayerCache.player["animulist"]) {
+            updateDataInAnimulist(PlayerCache.player.anime.id, {
+                AnimeData: PlayerCache.player["anime"],
+                animulist: PlayerCache.player["animulist"]
+            })
+        }
+
+        SaveHistory({
+            AnimeData: PlayerCache.player.anime,
+            saveData: PlayerCache.player.saveData
+        })
+    }
+
     async function leave() {
+        SaveTempData()
         /* IFDEF DEBUG|PROD */
         window.BrowserWindow.setFullscreen(false)
         /* ENDIF */
@@ -286,15 +304,12 @@ const player = () => {
         if (anime_data.continewatch) return navigate("/")
         if (config.Player.general.PlayerBehavior === "home") navigate("/")
         else {
-            const tmp = getAnimuHistory().get(informationCache.anime["anime"]["id"])
-            let anime = informationCache.anime
-            if (tmp) anime = { anime: tmp["AnimeData"], saveData: tmp["saveData"] }
-
-            const tmpAnimulist = animulistData().get(anime["anime"]["id"])
-            if (tmpAnimulist) anime = { ...anime, animulist: tmpAnimulist["animulist"] }
-            else anime = { ...anime, animulist: anime_data.animulist }
-
-            informationCache.update({ ...anime, DontOverWrite: true })
+            informationCache.update({ 
+                anime: PlayerCache.player.anime, 
+                animulist: PlayerCache.player.animulist, 
+                saveData: PlayerCache.player.saveData, 
+                DontOverWrite: true 
+            })
             navigate("/info")
         }
     }

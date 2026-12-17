@@ -24,10 +24,8 @@ import { UpdateConfig } from "@renderer/utils/FilesManager/config"
 import { CovnertToASS } from "@renderer/utils/subtitleConverter"
 
 import { useKeyPress } from "@renderer/utils/hooks/useKeyPress"
-import { getSocket, getSocketRoom, informationCache } from "@renderer/utils/stores/global"
+import { getSocket, getSocketRoom, informationCache, PlayerCache } from "@renderer/utils/stores/global"
 import MoreInformation from "./components/MoreInformation"
-import { updateDataInAnimulist } from "@renderer/utils/FilesManager/animulist"
-import { SaveHistory } from "@renderer/utils/FilesManager/history"
 import { SheepWorkerInstance } from "@renderer/utils/worker"
 
 import SubtitlesOctopus from "@jellyfin/libass-wasm"
@@ -321,7 +319,6 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
     }
 
     onMount(async () => {
-        window.addEventListener("beforeunload", saveContinueProgress)
         SheePlayer.currentTime = player.currentTime;
 
         if (!anime) updateUI({
@@ -388,8 +385,6 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
     })
 
     onCleanup(() => {
-        saveContinueProgress()
-        window.removeEventListener("beforeunload", saveContinueProgress)
         PlayerCleanup = true
 
         ExtractorManager.clear()
@@ -1107,6 +1102,8 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
             durration: event.currentTarget.duration
         })
 
+        saveContinueProgress()
+
         checkUpNext(event)
         HandleBuffer(event)
         CalculateChapter()
@@ -1251,8 +1248,10 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         if (duration > 10 && currentTime > (duration - player.nextTimerStart) && anime.animulist && anime.AnimeData.episodes != undefined) {
 
             if (anime.animulist.status == "CURRENT" && CheckNumber(ep_metadata["current"]["ep"]) >= CheckNumber(anime.AnimeData.episodes)) {
-                updateDataInAnimulist(anime.AnimeData.id, {
-                    AnimeData: {
+
+                PlayerCache.update({
+                    ...PlayerCache.player,
+                    anime: {
                         ...anime.AnimeData,
                         recommendations: undefined,
                         nextAiringEpisode: undefined
@@ -1272,7 +1271,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         if (player.currentTime > parseInt(config.History.continue.MinimalTimeSave.toString())) {
 
             let futureHistory = {
-                AnimeData: {
+                anime: {
                     ...anime.AnimeData,
                     nextAiringEpisode: undefined,
                     recommendations: undefined
@@ -1289,18 +1288,24 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
             }
 
             if (player.currentTime <= player.durration - player.nextTimerStart) {
-                SaveHistory(futureHistory)
+                PlayerCache.update({
+                    ...PlayerCache.player,
+                    ...futureHistory
+                })
             } else {
-                SaveHistory({
+                PlayerCache.update({
+                    ...PlayerCache.player,
                     ...futureHistory,
                     saveData: {
-                        ...futureHistory["saveData"],
+                        ...futureHistory.saveData,
                         last_Time: 0
                     }
                 })
             }
 
-            if (informationCache.anime["anime"]["id"] == futureHistory["AnimeData"]["id"]) {
+            console.log(anime)
+
+            if (anime.AnimeData.id == futureHistory.anime.id) {
                 informationCache.update({
                     ...informationCache["anime"],
                     anime: futureHistory["AnimeData"],
