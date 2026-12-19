@@ -1612,7 +1612,7 @@ export function getDatabaseOfRepo(): pluginRepoExpandedSettings[] {
     return repo.map((item) => {
         try {
             if (item.type == "information") {
-                return { ...item, update: semver.gt(item.ver, item.ver), installed: true }
+                return { ...item, update: semver.gt(semver.coerce(item.ver) ?? "1.0", semver.coerce(item.ver) ?? "1.0"), installed: true }
             }
 
             const finded = plugins.find((value) => value.metadata.name == item.name)
@@ -1621,7 +1621,7 @@ export function getDatabaseOfRepo(): pluginRepoExpandedSettings[] {
             return {
                 ...item,
                 installed: true,
-                update: semver.gt(item.ver, finded.metadata.version)
+                update: semver.gt(semver.coerce(item.ver) ?? "1.0", semver.coerce(finded.metadata.version) ?? "1.0")
             }
         } catch (error) {
             console.error("functions/getDatabaseOfRepo", error)
