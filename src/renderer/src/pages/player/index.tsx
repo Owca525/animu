@@ -1,5 +1,5 @@
 import { closeDialog, showDialog } from "@renderer/utils/context/DialogContext";
-import { AnimeData, episodeMetadata, PlayerTmpProps, SettingsConfig } from "@renderer/utils/types";
+import { AnimeData, episodeMetadata, playerData, PlayerTmpProps, SettingsConfig } from "@renderer/utils/types";
 
 import "./player.css"
 import { changeTitleAnimu, convertEpisode, dateToUnix, detectTitle, refetchHistory } from "@renderer/utils/functions";
@@ -8,19 +8,18 @@ import Button from "@renderer/components/buttons";
 import { SaveHistory } from "@renderer/utils/FilesManager/history";
 import { useNavigate } from "@solidjs/router";
 import { getConfig } from "@renderer/utils/stores/config";
-import { lazy, Match, onCleanup, onMount, Suspense, Switch } from "solid-js";
+import { createSignal, lazy, Match, onCleanup, onMount, Suspense, Switch } from "solid-js";
 // import ExternalPlayer from "./externalPlayer";
 import { useResponse } from "@renderer/utils/hooks/useResponse";
 import { useI18n } from "@renderer/utils/i18n";
 import { addToAnimuList, updateDataInAnimulist } from "@renderer/utils/FilesManager/animulist";
-import { animulistData, getAnimuHistory, getSocket, getSocketRoom, informationCache, PlayerCache, setIncognitoMode } from "@renderer/utils/stores/global";
+import { getSocket, getSocketRoom, informationCache, PlayerCache, setIncognitoMode } from "@renderer/utils/stores/global";
 import { createStore } from "solid-js/store";
 import { SheepShortcut } from "@renderer/utils/hooks/useKeyPress";
 import pluginManager from "@renderer/utils/pluginManager";
 // import Player from "./Player";
 
 const Player = lazy(() => import('./Player'))
-
 
 const player = () => {
     const { t } = useI18n()
@@ -41,6 +40,9 @@ const player = () => {
         return
     }
 
+    const [player_request, updatePlayerRequest] = createSignal<playerData[]>([])
+    // const [FatalError, updatePlayerRequest] = createSignal<playerData[]>([])
+
     const [episode, episodeUpdate] = createStore({
         current: anime_data.saveData.episode as string,
         type: anime_data.saveData.type as string,
@@ -48,30 +50,49 @@ const player = () => {
         time: anime_data["saveData"]["last_Time"]
     })
     // const [externalPlayerType, setexternalPlayerType] = createSignal<"Movian" | "VLC" | "Mpv" | "ChromeCast">(config.Player.external.type)
-
     const response = useResponse(
         {
-            queryKey: [anime_data.anime?.player_ID, episode.list.find((v) => v.ep == episode.current), episode.type, JSON.stringify(anime_data.saveData["pluginName"])],
+            queryKey: {
+                player_id: anime_data.anime?.player_ID,
+                episode: episode.list.find((v) => v.ep == episode.current),
+                type: episode.type,
+                plugin: JSON.stringify(anime_data.saveData["pluginName"])
+            },
             queryFn: async (queryKey) => {
-                const [player_id, episode, animeType] = queryKey;
+                updatePlayerRequest([])
                 /* IFDEF DEBUG */
                 console.warn("Player/useResponse queryKey", queryKey)
                 /* ENDIF */
 
-                if (!player_id || !animeType) {
-                    console.error("THIS CAN'T HAPPEN IF Happen then something is wrong with player_id, episode, queryFetch/player", queryKey)
+                if (!queryKey["player_id"] || !queryKey["type"] || !queryKey["episode"]) {
+                    console.error("THIS CAN'T HAPPEN IF Happen then something is wrong with queryKey, episode, queryFetch/player", queryKey)
                     return []
                 }
 
-                if (`${queryKey[3]}`.includes("Animu_Player_Overwriter_Mode")) return window["playerOverWriteContent"]
+                if (queryKey["type"].includes("Animu_Player_Overwriter_Mode")) return window["playerOverWriteContent"]
 
                 let pluginPlayer = await pluginManager.changePlayerPlugin(anime_data.saveData?.pluginName ? anime_data.saveData.pluginName : "")
                 /* IFDEF DEBUG */
                 console.warn("Player/useResponse pluginPlayer", pluginPlayer)
                 /* ENDIF */
-                return await pluginPlayer.extractPlayerData(animeType as string, episode as episodeMetadata, player_id as string)
+                return await pluginPlayer.extractPlayerData(queryKey["type"], queryKey["episode"], queryKey["player_id"])
             },
             cacheTime: 3600000,
+            onRequestDone: (data, key): any => {
+                if (typeof data == "undefined" || !key["episode"]) {
+                    showErrorDialog()
+                    return updatePlayerRequest([])
+                }
+
+                if (key["episode"]["ep"] != episode["current"]) return response.Refetch({
+                    player_id: anime_data.anime?.player_ID,
+                    episode: episode.list.find((v) => v.ep == episode["current"]),
+                    type: episode.type,
+                    plugin: JSON.stringify(anime_data.saveData["pluginName"])
+                }, true)
+
+                updatePlayerRequest(data)
+            }
         }
     )
 
@@ -83,12 +104,12 @@ const player = () => {
 
         changeTitleAnimu(detectTitle({ title: anime_data.anime.title, ep: episode["current"], format: anime_data["anime"]["format"] }))
 
-        response.Refetch([
-            anime_data.anime?.player_ID, 
-            episode.list.find((v) => v.ep == ep), 
-            episode.type, 
-            JSON.stringify(anime_data.saveData["pluginName"])
-        ])
+        response.Refetch({
+            player_id: anime_data.anime?.player_ID,
+            episode: episode.list.find((v) => v.ep == ep),
+            type: episode.type,
+            plugin: JSON.stringify(anime_data.saveData["pluginName"])
+        })
 
         updateHistory()
 
@@ -129,11 +150,13 @@ const player = () => {
         }
     }
 
-    SheepShortcut(["Escape"], async () => {
-        await leave()
+    SheepShortcut(["Escape"], () => {
+        leave()
     });
 
     onMount(() => {
+        window.addEventListener("beforeunload", SaveTempData)
+
         /* IFDEF DEBUG */
         window["player_response"] = response;
         /* ENDIF */
@@ -158,7 +181,12 @@ const player = () => {
                     list: data["episodelist"],
                     time: data["time"]
                 })
-                response.Refetch([anime_data.anime?.player_ID, data.actual, data.type])
+                response.Refetch({
+                    player_id: anime_data.anime?.player_ID,
+                    episode: data.actual,
+                    type: data.type,
+                    plugin: ""
+                })
             })
         }
 
@@ -210,6 +238,7 @@ const player = () => {
     })
 
     onCleanup(() => {
+        window.removeEventListener("beforeunload", SaveTempData)
         if (getSocket()) {
             const socket = getSocket()
             socket?.off("player:nextepisode")
@@ -228,14 +257,34 @@ const player = () => {
                 },
                 {
                     title: t("dialog.retry"),
-                    onClick: () => response.Refetch([anime_data.anime?.player_ID, episode.current, episode.type], true)
+                    onClick: () => response.Refetch({
+                        player_id: anime_data.anime?.player_ID,
+                        episode: episode.list.find((v) => v.ep == episode.current),
+                        type: episode.type,
+                        plugin: JSON.stringify(anime_data.saveData["pluginName"])
+                    }, true)
                 }
             ]
         })
         return loadingAnimation(leave, { data: anime_data?.anime as any, ep: episode.current }, episode)
     }
 
+    function SaveTempData() {
+        if (PlayerCache.player["animulist"]) {
+            updateDataInAnimulist(PlayerCache.player.anime.id, {
+                AnimeData: PlayerCache.player["anime"],
+                animulist: PlayerCache.player["animulist"]
+            })
+        }
+
+        SaveHistory({
+            AnimeData: PlayerCache.player.anime,
+            saveData: PlayerCache.player.saveData
+        })
+    }
+
     async function leave() {
+        SaveTempData()
         /* IFDEF DEBUG|PROD */
         window.BrowserWindow.setFullscreen(false)
         /* ENDIF */
@@ -255,15 +304,12 @@ const player = () => {
         if (anime_data.continewatch) return navigate("/")
         if (config.Player.general.PlayerBehavior === "home") navigate("/")
         else {
-            const tmp = getAnimuHistory().get(informationCache.anime["anime"]["id"])
-            let anime = informationCache.anime
-            if (tmp) anime = { anime: tmp["AnimeData"], saveData: tmp["saveData"] }
-
-            const tmpAnimulist = animulistData().get(anime["anime"]["id"])
-            if (tmpAnimulist) anime = {...anime, animulist: tmpAnimulist["animulist"]}
-            else anime = {...anime, animulist: anime_data.animulist }
-
-            informationCache.update({ ...anime, DontOverWrite: true })
+            informationCache.update({ 
+                anime: PlayerCache.player.anime, 
+                animulist: PlayerCache.player.animulist, 
+                saveData: PlayerCache.player.saveData, 
+                DontOverWrite: true 
+            })
             navigate("/info")
         }
     }
@@ -276,10 +322,10 @@ const player = () => {
 
     return (
         <Switch>
-            <Match when={response.error() || !response.loading() && response.data() && response.data()!.length <= 0}>
+            <Match when={response.error() && !response.loading() && player_request().length <= 0}>
                 {showErrorDialog()}
             </Match>
-            <Match when={response.loading() && !response.error()}>
+            <Match when={response.loading() && !response.error() && player_request().length <= 0}>
                 {loadingAnimation(leave, { data: anime_data?.anime as any, ep: episode.current }, episode)}
             </Match>
             {/* <Match when={response.data() && !response.loading() && !response.error() && config.Player.external.enable}>
@@ -295,11 +341,11 @@ const player = () => {
                     externalPlayerData={{ onChage: (data) => setexternalPlayerType(data), current: externalPlayerType() }}
                 />
             </Match> */}
-            <Match when={response.data() && !response.loading() && !response.error()}>
+            <Match when={player_request().length > 0 && !response.loading() && !response.error()}>
                 <Suspense fallback={loadingAnimation(leave, { data: anime_data?.anime as any, ep: episode.current }, episode)}>
                     <Player
                         type="player"
-                        metadata={response.data()!}
+                        metadata={player_request()}
                         playerTitle={detectTitle({ title: anime_data["anime"]["title"], ep: episode.current, format: anime_data["anime"]["format"] })}
                         anime={{
                             AnimeData: anime_data.anime,
@@ -313,13 +359,11 @@ const player = () => {
                     />
                 </Suspense>
             </Match>
-            {/* <Match when={!response.Initial() && !response.error() && !response.loading() && response.data() == undefined}>
-                {showErrorDialog()}
-            </Match> */}
+            <Match when={!response.error() && !response.loading() && player_request().length <= 0 && response.data() == undefined}>
+                {loadingAnimation(leave, { data: anime_data?.anime as any, ep: episode.current }, episode)}
+            </Match>
         </Switch>
     )
-
-    // return loadingAnimation(leave, { title: anime_data.data.title, ep: extractionData().actual, format: anime_data.data.format }, extractionData())
 }
 
 function getCurrentImage(currentdata: { current: string, type: string, list: episodeMetadata[], time: number }): string | undefined {

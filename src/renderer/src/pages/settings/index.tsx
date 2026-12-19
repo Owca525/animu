@@ -403,7 +403,7 @@ function settings() {
         if (!active) tmpPlugin = pluginList()[0]["plugin"]
 
         if (tmpPlugin["metadata"]["type"] == "information") loadedPlugin = await pluginManager.changeInformationPlugin(tmpPlugin["metadata"]["name"])
-        if (tmpPlugin["metadata"]["type"] == "information") loadedPlugin = await pluginManager.changePlayerPlugin(tmpPlugin["metadata"]["name"])
+        if (tmpPlugin["metadata"]["type"] == "player") loadedPlugin = await pluginManager.changePlayerPlugin(tmpPlugin["metadata"]["name"])
 
         if (!loadedPlugin) {
             toast(t("settings.failed_change_plugin", { type: "error" }))

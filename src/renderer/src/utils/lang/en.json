@@ -562,6 +562,7 @@
     },
     "player": {
         "fetch_subs": "Fetching Subtitles",
+        "fetching_subs": "Downloading Subtitles {{progress}} \\ {{total}}Mb",
         "fetch_subs_success": "Succesfully Fetched Subtitles {{total}}Mb",
         "failed_fetch_subs": "Failed Fetch Subtitles",
         "chapters": {

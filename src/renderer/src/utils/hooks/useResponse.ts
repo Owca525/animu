@@ -4,13 +4,13 @@ import { GenerateSha256 } from "../functions";
 type UseResponseOptions<T, TData> = {
     queryKey: T;
     queryFn: (Key: T) => Promise<TData>;
-    onRequestDone?: (data: TData) => Promise<void> | void
+    onRequestDone?: (response: TData, key: T) => Promise<void> | void
     cacheTime?: number
     removeOnClenup?: boolean
     disable?: boolean
 };
 
-let cache: Map<string, any> = new Map();
+let cache: Map<string, { data: any, query: any }> = new Map();
 
 export function useResponse<T, TData>(options: UseResponseOptions<T, TData>) {
     const [loading, setLoading] = createSignal<boolean>(false);
@@ -46,29 +46,33 @@ export function useResponse<T, TData>(options: UseResponseOptions<T, TData>) {
             const queryKey = queryData()
             const sha256 = await GenerateSha256(JSON.stringify(queryKey))
             if (!forceRefetch() && cache.has(sha256)) {
+
+                const tmp = cache.get(sha256)
+                if (!tmp) return setData(undefined)
+
+                try {
+                    if (options.onRequestDone) await options.onRequestDone(tmp["data"], tmp["query"])
+                } catch (error) {console.error(error)}
+
                 setLoading(false)
                 setError(false)
 
-                try {
-                    if (options.onRequestDone) options.onRequestDone(cache.get(sha256))
-                } catch (error) {console.error(error)}
-                
-                return setData(cache.get(sha256))
+                return setData(tmp["data"])
             }
             setForceRefetch(false)
 
             let data = await queryFn(queryKey)
-            if (cacheTime) makeCache(data, sha256)
+            if (cacheTime) makeCache({ data, query: queryKey }, sha256)
 
             if (tmpToken != token()) return
-            
+
+            try {
+                if (options.onRequestDone) options.onRequestDone(data, queryKey)
+            } catch (error) {console.error("useResponse/fetchData", error)}
+
             setData(data as any)
             setLoading(false)
             setError(false)
-
-            try {
-                if (options.onRequestDone) options.onRequestDone(data)
-            } catch (error) {console.error(error)}
 
         } catch (error) {
             console.error("useResponse Error", error)
@@ -79,8 +83,8 @@ export function useResponse<T, TData>(options: UseResponseOptions<T, TData>) {
             setData(undefined)
             
             try {
-                if (options.onRequestDone) options.onRequestDone(undefined as any)
-            } catch (error) {console.error(error)}
+                if (options.onRequestDone) options.onRequestDone(undefined as any, queryData())
+            } catch (error) {console.error("useResponse/fetchData/onRequestDone", error)}
         }
     }
 
