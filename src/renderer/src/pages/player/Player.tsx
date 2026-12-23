@@ -1416,7 +1416,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
     }
 
     function RunSubtitlesOctopus(content: string) {
-        if (!content) return
+        if (!content || PlayerCleanup) return
 
         let options = {
             video: videoRef,

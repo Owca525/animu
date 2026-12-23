@@ -261,7 +261,7 @@ class DownloadManagerInstance {
 
     clear = () => {
         if (this.ToastID) removeToast(this.ToastID)
-        if (this.controller) this.controller.abort()
+        if (this.controller) this.controller.abort("Lol")
     }
 }
 
