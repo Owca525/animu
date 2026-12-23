@@ -28,6 +28,55 @@ interface CardProps {
   small?: boolean
 }
 
+// function ShadowCard(props: CardProps) {
+//   const [active, setActive] = createSignal<boolean>(false)
+
+//   let shadowRef: HTMLDivElement | undefined;
+//   let cardRef: HTMLDivElement | undefined;
+
+//   const LoadingObserver = new IntersectionObserver(
+//     (entries) => {
+//       entries.forEach((entry) => {
+//         if (entry.isIntersecting) {
+//           setActive(!active())
+//           LoadingObserver.unobserve(entry.target)
+//         }
+//       });
+//     }
+//   );
+
+//   onMount(() => {
+//     if (shadowRef) LoadingObserver.observe(shadowRef)
+//   })
+//   onCleanup(() => LoadingObserver.disconnect())
+
+//   function setRefrence(div: HTMLDivElement) {
+//     cardRef = div
+
+//     if (active()) LoadingObserver.observe(cardRef)
+//   }
+
+//   createEffect(() => {
+//     const ac = active()
+//     if (!ac) {
+//       if (cardRef) LoadingObserver.unobserve(cardRef)
+//       if (shadowRef) LoadingObserver.observe(shadowRef)
+//     }
+//   })
+
+//   return (
+//     <Switch>
+//       <Match when={active()}>
+//         <Card card={props.card} disableinformation={props.disableinformation} containerClick={props.containerClick} small={props.small} setRef={setRefrence} />
+//       </Match>
+//       <Match when={!active()}>
+//         <div class="card-container noActive" ref={shadowRef}></div>
+//       </Match>
+//     </Switch>
+
+//   )
+// }
+
 function Card(props: CardProps) {
   const { t, pathExist } = useI18n()
 
@@ -42,6 +91,10 @@ function Card(props: CardProps) {
 
   let cardRef: HTMLDivElement | undefined;
   let informationBox: JSX.Element[] = []
+
+  // onMount(() => {
+  //   if (cardRef) props.setRef(cardRef)
+  // })
 
   async function sendToInformation() {
     if (props.containerClick) props.containerClick()
@@ -103,7 +156,7 @@ function Card(props: CardProps) {
       saveData: saveData,
       animulist: cardVariables.animulist
     })
-    
+
     navigate("/info");
   }
 
