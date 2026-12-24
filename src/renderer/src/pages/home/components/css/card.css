@@ -37,10 +37,8 @@
 }
 
 .card-image, .card-image-placeholder, .big-card-image-placehorder-container {
-    max-width: clamp(140px, 20vw, 260px);
-    max-height: clamp(120px, 20vw, 220px);
-    width: max-content;
-    height: max-content;
+    width: clamp(140px, 10vw, 150px);
+    height: clamp(120px, 50vh, 220px);
     aspect-ratio: 2 / 3;
     z-index: 1;
 

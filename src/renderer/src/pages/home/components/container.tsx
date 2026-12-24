@@ -1,6 +1,6 @@
 import { cardData, containerData, FilterPluginsParams } from "@renderer/utils/types"
 import "./css/container.css"
-import Card from "./card"
+import Card, { ShadowCard } from "./card"
 import Button from "@renderer/components/buttons"
 import { createEffect, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js"
 import { getHomeCache, setHomeSearchPage, setHomeStopScrolling } from "@renderer/utils/stores/home"
@@ -161,16 +161,33 @@ function Container(props: containerData) {
             </div>
           </Match>
           <Match when={animeCards().length > 0}>
-            <div tabIndex={-1} class={props.horizontal ? "container-data-horizontal" : "container-data"} ref={container}>
-              <For each={animeCards()}>
-                {(card) => (
-                  <Card
-                    card={card}
-                    containerClick={updateAfterChangePage} small={animeCards().length <= 15}
-                  />
-                )}
-              </For>
-            </div>
+            
+            <Show when={animeCards().length > 30}>
+              <div tabIndex={-1} class={props.horizontal ? "container-data-horizontal" : "container-data"} ref={container}>
+                <For each={animeCards()}>
+                  {(card) => (
+                    <ShadowCard
+                      card={card}
+                      containerClick={updateAfterChangePage} small={animeCards().length <= 15}
+                    />
+                  )}
+                </For>
+              </div>
+            </Show>
+
+            <Show when={animeCards().length <= 30}>
+              <div tabIndex={-1} class={props.horizontal ? "container-data-horizontal" : "container-data"} ref={container}>
+                <For each={animeCards()}>
+                  {(card) => (
+                    <Card
+                      card={card}
+                      containerClick={updateAfterChangePage} small={animeCards().length <= 15}
+                    />
+                  )}
+                </For>
+              </div>
+            </Show>
+          
           </Match>
         </Switch>
         <Show when={disableScrollButtons() == false && (props.horizontal && animeCards().length > 0)}>

@@ -1,7 +1,7 @@
 import { cardData, ContextMenuProps, episodeMetadata } from "@renderer/utils/types";
 import "./css/card.css";
 import { useNavigate } from "@solidjs/router";
-import { JSX, Show } from "solid-js";
+import { createSignal, JSX, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { OpenContextMenu } from "@renderer/utils/context/ContextMenu";
 import {
   convertSeconds,
@@ -28,54 +28,52 @@ interface CardProps {
   small?: boolean
 }
 
-// function ShadowCard(props: CardProps) {
-//   const [active, setActive] = createSignal<boolean>(false)
+export function ShadowCard(props: CardProps) {
+  const [active, setActive] = createSignal<boolean>(false)
 
-//   let shadowRef: HTMLDivElement | undefined;
-//   let cardRef: HTMLDivElement | undefined;
+  let shadowRef: HTMLDivElement | undefined;
 
-//   const LoadingObserver = new IntersectionObserver(
-//     (entries) => {
-//       entries.forEach((entry) => {
-//         if (entry.isIntersecting) {
-//           setActive(!active())
-//           LoadingObserver.unobserve(entry.target)
-//         }
-//       });
-//     }
-//   );
+  const LoadingObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          setActive(entry.isIntersecting)
+          LoadingObserver.disconnect()
+        }
+      });
+    }
+  );
 
-//   onMount(() => {
-//     if (shadowRef) LoadingObserver.observe(shadowRef)
-//   })
-//   onCleanup(() => LoadingObserver.disconnect())
+  onMount(() => {
+    if (shadowRef) LoadingObserver.observe(shadowRef)
+  })
+  onCleanup(() => LoadingObserver.disconnect())
 
-//   function setRefrence(div: HTMLDivElement) {
-//     cardRef = div
+  // function setRefrence(div: HTMLDivElement) {
+  //   cardRef = div
 
-//     if (active()) LoadingObserver.observe(cardRef)
-//   }
+  //   if (active()) LoadingObserver.observe(cardRef)
+  // }
 
-//   createEffect(() => {
-//     const ac = active()
-//     if (!ac) {
-//       if (cardRef) LoadingObserver.unobserve(cardRef)
-//       if (shadowRef) LoadingObserver.observe(shadowRef)
-//     }
-//   })
+  // createEffect(() => {
+  //   const ac = active()
+  //   if (!ac) {
+  //     if (cardRef) LoadingObserver.unobserve(cardRef)
+  //     if (shadowRef) LoadingObserver.observe(shadowRef)
+  //   }
+  // })
 
-//   return (
-//     <Switch>
-//       <Match when={active()}>
-//         <Card card={props.card} disableinformation={props.disableinformation} containerClick={props.containerClick} small={props.small} setRef={setRefrence} />
-//       </Match>
-//       <Match when={!active()}>
-//         <div class="card-container noActive" ref={shadowRef}></div>
-//       </Match>
-//     </Switch>
-
-//   )
-// }
+  return (
+    <Switch>
+      <Match when={active()}>
+        <Card card={props.card} disableinformation={props.disableinformation} containerClick={props.containerClick} small={props.small} />
+      </Match>
+      <Match when={!active()}>
+        <div class="card-container noActive" ref={shadowRef}></div>
+      </Match>
+    </Switch>
+  )
+}
 
 function Card(props: CardProps) {
   const { t, pathExist } = useI18n()
