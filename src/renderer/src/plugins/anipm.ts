@@ -1,5 +1,5 @@
 import { request, SheepFinderAnime2000 } from "@renderer/utils/functions";
-import { AnimeData, cardData, episodeList, episodeMetadata, FilterPluginsParams, playerData, playerPluginFormat, playerSubtitlesFormat, serverStatusData } from "@renderer/utils/types";
+import { AnimeData, cardData, episodeList, episodeMetadata, FilterPluginsParams, playerData, playerPluginFormat, playerSubtitlesFormat } from "@renderer/utils/types";
 
 const WEBSITE = "https://ani.pm"
 const PluginHeader = {
@@ -212,47 +212,47 @@ export default class Anipm implements playerPluginFormat {
         return search_response["json"]["items"].map((v) => ({ AnimeData: ConvertToAnimeData(v) })).filter((v) => v != undefined)
     }
 
-    raportStatus = async (): Promise<{ search: serverStatusData; player: serverStatusData; episodes: serverStatusData; }> => {
-        let results: serverStatusData[] = []
+    // raportStatus = async (): Promise<{ search: serverStatusData; player: serverStatusData; episodes: serverStatusData; }> => {
+    //     let results: serverStatusData[] = []
 
-        async function wrapper(func: (...args) => any): Promise<serverStatusData | undefined> {
-            try {
-                const start = performance.now();
-                const response = await func()
-                const end = performance.now();
+    //     async function wrapper(func: (...args) => any): Promise<serverStatusData | undefined> {
+    //         try {
+    //             const start = performance.now();
+    //             const response = await func()
+    //             const end = performance.now();
 
-                return {
-                    time: end - start,
-                    work: response.length > 0
-                }
-            } catch (error) {
-                return undefined
-            }
-        }
+    //             return {
+    //                 time: end - start,
+    //                 work: response.length > 0
+    //             }
+    //         } catch (error) {
+    //             return undefined
+    //         }
+    //     }
 
-        const functions = [
-            async () => this.searchAnime("Oshi No ko", 1),
-            async () => this.extractPlayerData("sub", { ep: "1" }, 'settlar/tensei-shitara-ken-deshita-2nd-season-8841-ireakx'),
-            async () => this.extractOnlyEpisodesList("sub", "my-star-hg319"),
-        ]
+    //     const functions = [
+    //         async () => this.searchAnime("Oshi No ko", 1),
+    //         async () => this.extractPlayerData("sub", { ep: "1" }, 'settlar/tensei-shitara-ken-deshita-2nd-season-8841-ireakx'),
+    //         async () => this.extractOnlyEpisodesList("sub", "my-star-hg319"),
+    //     ]
 
-        for (let index = 0; index < functions.length; index++) {
-            const element = functions[index];
-            const tmp = await wrapper(element)
-            if (!tmp) {
-                results.push({
-                    time: 0,
-                    work: false
-                })
-            } else {
-                results.push(tmp)
-            }
-        }
+    //     for (let index = 0; index < functions.length; index++) {
+    //         const element = functions[index];
+    //         const tmp = await wrapper(element)
+    //         if (!tmp) {
+    //             results.push({
+    //                 time: 0,
+    //                 work: false
+    //             })
+    //         } else {
+    //             results.push(tmp)
+    //         }
+    //     }
 
-        return {
-            search: results[0],
-            player: results[1],
-            episodes: results[2]
-        }
-    }
+    //     return {
+    //         search: results[0],
+    //         player: results[1],
+    //         episodes: results[2]
+    //     }
+    // }
 }
