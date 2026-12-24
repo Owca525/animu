@@ -33,9 +33,12 @@
 }
 
 .container-data {
-    gap: 12px;
+    gap: clamp(2px, 1vw, 12px);
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, max-content));
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(min(100%, 155px), 1fr)
+    );
     height: 100%;
     width: 100%;
     padding-right: 12px;

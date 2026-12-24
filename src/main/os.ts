@@ -86,7 +86,6 @@ ipcMain.handle("fs:write", (_event, pathStr: string, data: string, format?: Writ
 });
 
 ipcMain.handle("fs:wrifeFile", (_event, pathStr: string, buffer: ArrayBuffer) => {
-  console.log(buffer)
   mkdirSync(path.dirname(path.join(newConfigPath, pathStr)), { recursive: true })
   writeFileSync(path.join(newConfigPath, pathStr), new Uint8Array(buffer))
 });

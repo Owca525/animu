@@ -319,6 +319,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
     }
 
     onMount(async () => {
+        saveContinueProgress()
         SheePlayer.currentTime = player.currentTime;
 
         if (!anime) updateUI({
@@ -1073,7 +1074,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         }
 
         if (!isNaN(value) && value > videoRef.duration - player.nextTimerStart) {
-            updateUI({ upNextDisable: true })
+            updateUI({ upNextDisable: true, upNextActive: false })
         }
 
         if (!player.playerData || !player.playerData.listChapters) return
@@ -1137,6 +1138,13 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
 
         if (!player.playerData || !player.playerData.listChapters) return
         if (player.currentTime <= 0 || player.durration <= 0) return
+
+        player.playerData.listChapters.forEach(element => {
+            if (player.currentTime >= element.start && player.currentTime <= element.end) return
+            if (element.type != ui.chapterSkipType) return
+
+            clearChapterSkipTime(false)
+        })
 
         player.playerData.listChapters.forEach(element => {
             let currentTime = event.currentTarget.currentTime
@@ -1236,11 +1244,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
 
     function saveContinueProgress() {
         // Checking to save history
-        if (PlayerCleanup) return
-        if (!config) return
-        if (!anime) return
-        if (type == "embed") return
-        if (parseInt(player.currentTime.toFixed(0)) % 2 != 0) return
+        if (PlayerCleanup || !config || !anime || type == "embed") return
 
         const currentTime = player.currentTime
         const duration = player.durration
@@ -1268,24 +1272,24 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
 
         }
 
-        if (player.currentTime > parseInt(config.History.continue.MinimalTimeSave.toString())) {
-
-            let futureHistory = {
-                anime: {
-                    ...anime.AnimeData,
-                    nextAiringEpisode: undefined,
-                    recommendations: undefined
-                },
-                saveData: {
-                    ...anime.saveData,
-                    pluginName: anime.saveData.pluginName,
-                    last_Time: player.currentTime,
-                    episode: ep_metadata.current["ep"],
-                    type: ep_metadata.type,
-                    duration: player.durration,
-                    isStarted: false,
-                }
+        let futureHistory = {
+            anime: {
+                ...anime.AnimeData,
+                nextAiringEpisode: undefined,
+                recommendations: undefined
+            },
+            saveData: {
+                ...anime.saveData,
+                pluginName: anime.saveData.pluginName,
+                last_Time: player.currentTime,
+                episode: ep_metadata.current["ep"],
+                type: ep_metadata.type,
+                duration: player.durration,
+                isStarted: false,
             }
+        }
+
+        if (player.currentTime > parseInt(config.History.continue.MinimalTimeSave.toString())) {
 
             if (player.currentTime <= player.durration - player.nextTimerStart) {
                 PlayerCache.update({
@@ -1302,9 +1306,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                     }
                 })
             }
-
-            console.log(anime)
-
+            
             if (anime.AnimeData.id == futureHistory.anime.id) {
                 informationCache.update({
                     ...informationCache["anime"],
@@ -1313,6 +1315,16 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                 })
             }
 
+        } else {
+            PlayerCache.update({
+                ...PlayerCache.player,
+                ...futureHistory,
+                saveData: {
+                    ...futureHistory.saveData,
+                    last_Time: 0,
+                    isStarted: true
+                }
+            })
         }
     }
 
@@ -1416,7 +1428,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
     }
 
     function RunSubtitlesOctopus(content: string) {
-        if (!content) return
+        if (!content || PlayerCleanup) return
 
         let options = {
             video: videoRef,
@@ -2027,7 +2039,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
 
                         <div class="player-right">
                             <Show when={ui.chapter}>
-                                <span>{t("player.chapter", { name: ui.chapter ?? "" })}</span>
+                                <span class="player-chapter-text">{t("player.chapter", { name: ui.chapter ?? "" })}</span>
                             </Show>
 
                             <PlayerButton
@@ -2047,13 +2059,15 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                                 />
                             </div>
 
-                            <Show when={currentASSubtitles == undefined}>
+                            {/* TODO: ADD CONVERTYER TO WEBTTV SUPPORT SUBTITLES */}
+                            {/* TRANSLATION */}
+                            {/* <Show when={currentASSubtitles == undefined}>
                                 <PlayerButton icon={"picture_in_picture"}
                                     onClick={handlePictureInPicture}
                                     title={t("settings.player.keybinds.pip")}
                                     ButtonClass="player-buttons"
                                 />
-                            </Show>
+                            </Show> */}
 
                             <Show when={ep_metadata.list.length >= 2 && onChangeEpisode}>
                                 <PlayerButton

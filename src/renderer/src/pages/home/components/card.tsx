@@ -1,7 +1,7 @@
 import { cardData, ContextMenuProps, episodeMetadata } from "@renderer/utils/types";
 import "./css/card.css";
 import { useNavigate } from "@solidjs/router";
-import { JSX, Show } from "solid-js";
+import { createSignal, JSX, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { OpenContextMenu } from "@renderer/utils/context/ContextMenu";
 import {
   convertSeconds,
@@ -28,6 +28,53 @@ interface CardProps {
   small?: boolean
 }
 
+export function ShadowCard(props: CardProps) {
+  const [active, setActive] = createSignal<boolean>(false)
+
+  let shadowRef: HTMLDivElement | undefined;
+
+  const LoadingObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          setActive(entry.isIntersecting)
+          LoadingObserver.disconnect()
+        }
+      });
+    }
+  );
+
+  onMount(() => {
+    if (shadowRef) LoadingObserver.observe(shadowRef)
+  })
+  onCleanup(() => LoadingObserver.disconnect())
+
+  // function setRefrence(div: HTMLDivElement) {
+  //   cardRef = div
+
+  //   if (active()) LoadingObserver.observe(cardRef)
+  // }
+
+  // createEffect(() => {
+  //   const ac = active()
+  //   if (!ac) {
+  //     if (cardRef) LoadingObserver.unobserve(cardRef)
+  //     if (shadowRef) LoadingObserver.observe(shadowRef)
+  //   }
+  // })
+
+  return (
+    <Switch>
+      <Match when={active()}>
+        <Card card={props.card} disableinformation={props.disableinformation} containerClick={props.containerClick} small={props.small} />
+      </Match>
+      <Match when={!active()}>
+        <div class="card-container noActive" ref={shadowRef}></div>
+      </Match>
+    </Switch>
+  )
+}
+
 function Card(props: CardProps) {
   const { t, pathExist } = useI18n()
 
@@ -40,8 +87,13 @@ function Card(props: CardProps) {
     isInformationBoxOut: false,
   })
 
+  let isContinueWatch = props.card.saveData && props.card.saveData.episode != "" && (props.card.saveData.last_Time != 0 || props.card.saveData.isStarted)
   let cardRef: HTMLDivElement | undefined;
   let informationBox: JSX.Element[] = []
+
+  // onMount(() => {
+  //   if (cardRef) props.setRef(cardRef)
+  // })
 
   async function sendToInformation() {
     if (props.containerClick) props.containerClick()
@@ -103,12 +155,12 @@ function Card(props: CardProps) {
       saveData: saveData,
       animulist: cardVariables.animulist
     })
-    
+
     navigate("/info");
   }
 
   async function deleteCard() {
-    if (props.card.saveData && props.card.saveData.episode != "" && (props.card.saveData.last_Time != 0 || props.card.saveData.isStarted)) {
+    if (props.card.saveData && isContinueWatch) {
       if (await SaveHistory({
         ...props.card,
         saveData: {
@@ -143,9 +195,10 @@ function Card(props: CardProps) {
   //   })
   // }
 
+  // TRANSLATE
   if (cardVariables.animulist && !props.disableinformation) {
     CenterContextMenu.push({
-      option: "Remove From Anilist",
+      option: "Remove From Animulist",
       onClick: () => removeFromAnimulist(props.card.AnimeData.id, true),
       deletion: true
     });
@@ -162,7 +215,7 @@ function Card(props: CardProps) {
 
   if (props.card.saveData) {
     CenterContextMenu.push({
-      option: t("contextMenu.delete"),
+      option: isContinueWatch ? t("contextMenu.deleteContinue") : t("contextMenu.deleteHistory"),
       deletion: true,
       onClick: deleteCard,
     });

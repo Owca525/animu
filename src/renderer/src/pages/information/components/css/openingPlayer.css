@@ -39,6 +39,10 @@
 
 .opening-player-left {
     gap: 12px;
+
+    max-width: clamp(100px, 40vw, 300px);
+    width: 100%;
+    overflow: hidden;
 }
 
 .opening-player-texts {
@@ -51,6 +55,13 @@
 .opening-player-title {
     font-size: 1.3em;
     font-weight: 700;
+    
+    /* font-size: clamp(.9em, 0.8vw, 1.1em); */
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
 }
 
 .opening-player-artist {
@@ -88,9 +99,13 @@
 .opening-player-right {
     display: flex;
     align-items: center;
+    justify-content: end;
     gap: 12px;
 
     padding-right: 12px;
+
+    max-width: clamp(100px, 40vw, 350px);
+    width: 100%;
 }
 
 .opening-player-buttons {
@@ -116,9 +131,13 @@
     top: 0;
     z-index: 8;
     border-radius: 50% !important;
+
+    border-bottom-left-radius: 0px !important;
+    border-top-left-radius: 0px !important;
+    border-bottom-right-radius: 0px !important;
     padding: 6px;
-    margin: 6px;
-    margin-top: -45px;
+    margin: 1px;
+    margin-top: -40px;
 }
 
 .opening-player-exit-button-icon {
@@ -195,4 +214,8 @@
 
 .music-library-item.active {
     border: 3px solid var(--green-one);
+}
+
+.opening-icon-active {
+    color: var(--green-one);
 }

@@ -1,12 +1,16 @@
 .card-container {
     position: relative;
     height: min-content;
+    width: min-content;
     cursor: pointer;
+
     display: flex;
+
     justify-content: center;
     align-items: center;
     flex-direction: column;
-    gap: 6px;
+
+    gap: clamp(2px, 1vw, 6px);
     padding: 4px;
     box-sizing: border-box;
 
@@ -20,13 +24,10 @@
 }
 
 .card-container.noActive {
-    width: clamp(140px, 20vw, 260px);
+    min-width: 155px;
+    flex-shrink: 0;
     height: clamp(120px, 20vw, 220px);
     color: var(--invisible);
-}
-
-.card-container.small {
-    width: clamp(120px, 20vw, 150px);
 }
 
 .card-container.show {
@@ -36,20 +37,21 @@
 }
 
 .card-image, .card-image-placeholder, .big-card-image-placehorder-container {
-    max-width: clamp(140px, 20vw, 260px);
-    max-height: clamp(120px, 20vw, 220px);
-    width: max-content;
-    height: max-content;
+    width: clamp(140px, 10vw, 150px);
+    height: clamp(120px, 50vh, 220px);
     aspect-ratio: 2 / 3;
     z-index: 1;
-}
 
-.card-image-placeholder, .big-card-image-placehorder-container {
-    width: max-content;
-    height: clamp(120px, 20vw, 220px) ;
     display: flex;
     justify-content: center;
     align-items: center;
+}
+
+.card-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    aspect-ratio: 2 / 3;
     z-index: 1;
 }
 

@@ -197,7 +197,8 @@
         "nerdstats": "Show NerdStats",
         "copytitle": "Copy Title",
         "copycover": "Copy Cover",
-        "delete": "Delete"
+        "deleteHistory": "Delete From History",
+        "deleteContinue": "Delete From Continue"
     },
     "anime_seasons": {
         "WINTER": "Winter",
