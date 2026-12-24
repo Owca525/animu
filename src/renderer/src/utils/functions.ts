@@ -550,8 +550,6 @@ export function getWeek(date?: string): { startWeekUnix: number, endWeekUnix: nu
     if (!date) today = new Date()
     else today = new Date(weekToDate(date))
 
-    if (date) console.log(weekToDate(date))
-
     let startWeek = new Date(today)
     startWeek.setHours(0, 0, 0, 0);
 
@@ -1767,7 +1765,6 @@ window["GetAnime"] = (id, name) => {
 };
 
 export function DiffrentTime(lastTime: string | number | undefined, time: { day?: number; hour?: number; min?: number; sec?: number; }): boolean {
-    console.trace()
     if (!lastTime || !time) return false
     try {
         const diffrecs = checkTimeDriffrentUnix(undefined, lastTime)
@@ -1775,7 +1772,6 @@ export function DiffrentTime(lastTime: string | number | undefined, time: { day?
 
         for (let index = 0; index < obList.length; index++) {
             const element = obList[index];
-            console.log(diffrecs, obList, diffrecs[element[0]], element[1], diffrecs[element[0]] > element[1])
             if (diffrecs[element[0]] > element[1]) return true
         }
 
