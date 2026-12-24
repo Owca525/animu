@@ -1074,7 +1074,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         }
 
         if (!isNaN(value) && value > videoRef.duration - player.nextTimerStart) {
-            updateUI({ upNextDisable: true })
+            updateUI({ upNextDisable: true, upNextActive: false })
         }
 
         if (!player.playerData || !player.playerData.listChapters) return
