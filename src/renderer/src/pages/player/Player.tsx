@@ -1140,6 +1140,13 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
         if (player.currentTime <= 0 || player.durration <= 0) return
 
         player.playerData.listChapters.forEach(element => {
+            if (player.currentTime >= element.start && player.currentTime <= element.end) return
+            if (element.type != ui.chapterSkipType) return
+
+            clearChapterSkipTime(false)
+        })
+
+        player.playerData.listChapters.forEach(element => {
             let currentTime = event.currentTarget.currentTime
 
             if (element.start == 0 && element.end <= 5) return
