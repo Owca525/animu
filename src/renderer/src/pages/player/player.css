@@ -815,12 +815,18 @@
 
 @media (max-width: 1000px) {
   .player-end-time-display {
-    max-width: 250px;
+    display: none;
   }
 }
 
 @media (max-width: 600px) {
   .player-end-time-display {
+    display: none;
+  }
+}
+
+@media (max-width: 1260px) {
+  .player-chapter-text {
     display: none;
   }
 }

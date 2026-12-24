@@ -2027,7 +2027,7 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
 
                         <div class="player-right">
                             <Show when={ui.chapter}>
-                                <span>{t("player.chapter", { name: ui.chapter ?? "" })}</span>
+                                <span class="player-chapter-text">{t("player.chapter", { name: ui.chapter ?? "" })}</span>
                             </Show>
 
                             <PlayerButton
@@ -2047,13 +2047,15 @@ const Player: Component<PlayerProps> = ({ setTime = 0, type, metadata, ep_metada
                                 />
                             </div>
 
-                            <Show when={currentASSubtitles == undefined}>
+                            {/* TODO: ADD CONVERTYER TO WEBTTV SUPPORT SUBTITLES */}
+                            {/* TRANSLATION */}
+                            {/* <Show when={currentASSubtitles == undefined}>
                                 <PlayerButton icon={"picture_in_picture"}
                                     onClick={handlePictureInPicture}
                                     title={t("settings.player.keybinds.pip")}
                                     ButtonClass="player-buttons"
                                 />
-                            </Show>
+                            </Show> */}
 
                             <Show when={ep_metadata.list.length >= 2 && onChangeEpisode}>
                                 <PlayerButton
