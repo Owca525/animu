@@ -87,6 +87,7 @@ function Card(props: CardProps) {
     isInformationBoxOut: false,
   })
 
+  let isContinueWatch = props.card.saveData && props.card.saveData.episode != "" && (props.card.saveData.last_Time != 0 || props.card.saveData.isStarted)
   let cardRef: HTMLDivElement | undefined;
   let informationBox: JSX.Element[] = []
 
@@ -159,7 +160,7 @@ function Card(props: CardProps) {
   }
 
   async function deleteCard() {
-    if (props.card.saveData && props.card.saveData.episode != "" && (props.card.saveData.last_Time != 0 || props.card.saveData.isStarted)) {
+    if (props.card.saveData && isContinueWatch) {
       if (await SaveHistory({
         ...props.card,
         saveData: {
@@ -194,9 +195,10 @@ function Card(props: CardProps) {
   //   })
   // }
 
+  // TRANSLATE
   if (cardVariables.animulist && !props.disableinformation) {
     CenterContextMenu.push({
-      option: "Remove From Anilist",
+      option: "Remove From Animulist",
       onClick: () => removeFromAnimulist(props.card.AnimeData.id, true),
       deletion: true
     });
@@ -213,7 +215,7 @@ function Card(props: CardProps) {
 
   if (props.card.saveData) {
     CenterContextMenu.push({
-      option: t("contextMenu.delete"),
+      option: isContinueWatch ? t("contextMenu.deleteContinue") : t("contextMenu.deleteHistory"),
       deletion: true,
       onClick: deleteCard,
     });
