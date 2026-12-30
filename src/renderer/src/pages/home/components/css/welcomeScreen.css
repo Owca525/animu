@@ -2,7 +2,6 @@
     z-index: 99999;
     position: fixed;
     width: 100%;
-    backdrop-filter: blur(4px);
     height: 100%;
 
     display: flex;

@@ -44,7 +44,7 @@
 /* banner related classes */
 .information-banner {
     width: 100%;
-    height: clamp(222px, 43%, 35vh);
+    height: 400px;
     max-height: 43vw;
     overflow: hidden;
     object-fit: cover;
@@ -93,7 +93,7 @@
     width: 88%;
     height: fit-content;
     display: flex;
-    margin-top: clamp(202px, 43% - 22px, 35vh - 25px);
+    margin-top: 200px;
     gap: 20px;
     padding: 20px;
     box-sizing: border-box;

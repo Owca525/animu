@@ -496,7 +496,6 @@ body {
 }
 
 .information-containerwrong::backdrop {
-  backdrop-filter: blur(4px);
   background-color: color-mix(in srgb, var(--first-layer) 50%, transparent);
 }
 
