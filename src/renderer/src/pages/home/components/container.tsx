@@ -14,6 +14,8 @@ function Container(props: containerData) {
   let container: HTMLDivElement | undefined
   let dummy: HTMLDivElement | undefined
 
+  const containerClass = props.horizontal ? "container-data-horizontal" : "container-data"
+
   const [currentPage, setcurrentPage] = createSignal(getHomeCache().page)
   const [animeCards, setAnimeCards] = createSignal<cardData[]>(props.data)
   const [disableScrollButtons, setDisableScrollButtons] = createSignal<boolean>(false)
@@ -163,12 +165,12 @@ function Container(props: containerData) {
           <Match when={animeCards().length > 0}>
             
             <Show when={animeCards().length > 30}>
-              <div tabIndex={-1} class={props.horizontal ? "container-data-horizontal" : "container-data"} ref={container}>
+              <div tabIndex={-1} class={`${containerClass} ${animeCards().length <= 7 ? "limited" : ""}`} ref={container}>
                 <For each={animeCards()}>
                   {(card) => (
                     <ShadowCard
                       card={card}
-                      containerClick={updateAfterChangePage} small={animeCards().length <= 15}
+                      containerClick={updateAfterChangePage} 
                     />
                   )}
                 </For>
@@ -176,12 +178,12 @@ function Container(props: containerData) {
             </Show>
 
             <Show when={animeCards().length <= 30}>
-              <div tabIndex={-1} class={props.horizontal ? "container-data-horizontal" : "container-data"} ref={container}>
+              <div tabIndex={-1} class={`${containerClass} ${animeCards().length <= 7 ? "limited" : ""}`} ref={container}>
                 <For each={animeCards()}>
                   {(card) => (
                     <Card
                       card={card}
-                      containerClick={updateAfterChangePage} small={animeCards().length <= 15}
+                      containerClick={updateAfterChangePage}
                     />
                   )}
                 </For>

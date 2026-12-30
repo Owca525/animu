@@ -1,14 +1,13 @@
 .custom-menu-background {
     width: 100vw;
     height: 100vh;
-    background-color: color-mix(in srgb, var(--first-layer) 80%, transparent);
+    background-color: color-mix(in srgb, var(--first-layer) 92%, transparent);
     display: flex;
     justify-content: center;
     align-items: center;
     position: fixed;
     inset: 0;
     z-index: 100;
-    backdrop-filter: blur(10px);
 }
 
 .custom-menu-box {

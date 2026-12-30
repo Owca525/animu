@@ -256,7 +256,6 @@
   justify-content: center;
   gap: 4px;
   align-items: center;
-  backdrop-filter: blur(1px);
 }
 
 .player-up-Next-background.show {
