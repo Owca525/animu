@@ -10,9 +10,9 @@ const header = {
 }
 
 const videosQuery = `
-query ($id: [Int!]) {
-  findAnimeByExternalSite(site: ANILIST, id: $id) {
-    animethemes {
+query variant($id: [Int!]) {
+  filterAnimeByExternalSite(site: ANILIST, id: $id) {
+    themes {
       type
       song {
         title {
@@ -20,33 +20,22 @@ query ($id: [Int!]) {
           native
         }
       }
-      animethemeentries {
-        videos {
+      entries {
+      	videos {
           nodes {
-            filename
             resolution
             size
             link
+            filename
             audio {
               filename
               link
               size
             }
           }
-        }
-        animetheme {
-          song {
-            performances {
-              artist {
-                name {
-                  main
-                }
-              }
-            }
-          }
-        }
       }
     }
+  }
   }
 }
 `
@@ -105,26 +94,26 @@ export async function requestAnimeMedia(anilistID: number): Promise<animeOpening
 
   try {
     if (!response.success || !response.json) return cache ? JSON.parse(`${cache["data"]}`) : []
-    if (response.json["data"]["findAnimeByExternalSite"].length <= 0) return cache ? JSON.parse(`${cache["data"]}`) : []
+    if (response.json["data"]["filterAnimeByExternalSite"].length <= 0) return cache ? JSON.parse(`${cache["data"]}`) : []
   } catch (error) {
     return []
   }
 
-  const themes = response.json["data"]["findAnimeByExternalSite"][0]["animethemes"]
+  const themes = response.json["data"]["filterAnimeByExternalSite"][0]["themes"]
   let list: animeOpeningsFormat[] = []
+
   for (let index = 0; index < themes.length; index++) {
     try {
       const element = themes[index];
-      const videos = element["animethemeentries"]
+      const videos = element["entries"]
       videos.forEach((item) => {
         const match = item["videos"]["nodes"][0]["filename"].match(/(?:OP|ED)(\d+)/)
         const variant = match ? match[1] : undefined
-        const artist = item["animetheme"]["song"]["performances"].length > 0 ? item["animetheme"]["song"]["performances"][0]["artist"]["name"]["main"] : ""
 
         list.push({
           type: element["type"],
           variant: variant,
-          artist: artist,
+          artist: "",
           title: element["song"]["title"],
           videos: item["videos"]["nodes"].map((vid) => {
             return { filename: vid["filename"], url: vid["link"], resolution: vid["resolution"], audio: vid["audio"] ? `https://a.animethemes.moe/${vid["audio"]["link"].split("/").pop()}` : undefined }
